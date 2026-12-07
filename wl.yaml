@@ -56,6 +56,16 @@ third_party:
       the board and schematic formats the generators write are KiCad 10's
       (version 20241229 boards), which older KiCad cannot read.
 
+learnings:
+  - at: docs/judge-requirements.md
+    topics: [pcb, checks]
+    what: >-
+      What a layout judge must do, from lessons paid for on wl-juicer's witness
+      circuit and wl-shook's board and fab outputs: check the real property,
+      keep expected and judged sources independent, a negative control for
+      every check, the missing axes, pre-route invariants, fab-output checks;
+      and the constraints wl-juicer's layout will need expressed.
+
 tools:
   - name: kicad-sch
     at: wl_pcbr/kicad_sch.py
