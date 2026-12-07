@@ -314,7 +314,8 @@ def bom_cpl(parts: list[dict], pmap: list[dict], pos: list[dict], out: Path,
 # ---- PCBWay ------------------------------------------------------------------------------
 KINDS = {"C": "Capacitor", "R": "Resistor", "L": "Inductor", "FB": "Ferrite bead",
          "D": "Diode", "F": "PTC resettable fuse", "U": "IC", "J": "Connector",
-         "SW": "Switch", "Q": "Transistor"}
+         "SW": "Switch", "Q": "Transistor",
+         "JP": "Jumper", "RV": "Trimmer"}    # a fix from wl-shook 0f58962
 
 
 def footprint_types(board_text: str) -> dict[str, str]:

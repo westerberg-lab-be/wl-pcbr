@@ -183,3 +183,15 @@ def test_footprint_layers_reads_each_footprints_own_token():
     assert ef.footprint_layers(front) == ["F.Cu", "F.Cu"] and not ef.has_back_parts(front)
     with pytest.raises(ef.FabError, match="no layer"):
         ef.footprint_layers('(kicad_pcb (footprint "L:C" (attr smd)))')
+
+
+def test_jumpers_and_trimmers_have_their_kinds(tmp_path):
+    """JP is "Jumper" and RV "Trimmer" (wl-shook 0f58962); before, both read "Part, ..."."""
+    parts = [dict(PART, Reference="JP1", Value="Jumper", Footprint="L:JP_0603"),
+             dict(PART, Reference="RV1", Value="10k", Footprint="L:RV_3296W")]
+    pmap = [dict(ROW, Value="Jumper", Footprint="JP_*", MPN="J1", Spec="2-pin jumper"),
+            dict(ROW, Value="10k", Footprint="RV_*", MPN="T1", Spec="10k trimmer")]
+    ef.pcbway(parts, pmap, POS, {"JP1": "SMD", "RV1": "THT"}, tmp_path, "t")
+    got = {r["Designator"]: r["Description"] for r in rows(tmp_path / "t-bom-pcbway.csv")}
+    assert got == {"JP1": "Jumper, 2-pin jumper", "RV1": "Trimmer, 10k trimmer"}
+
