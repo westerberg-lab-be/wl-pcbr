@@ -1,4 +1,8 @@
-"""The routing engine's two file schemas, and the results it builds (task R1a).
+"""The routing engine's two file schemas, and the results it builds (wl-sync task R1a).
+
+Moved from wl-sync a49ee29 (hardware/gen/route/stage.py), unchanged but for this
+docstring. The schema names keep their "wl-sync-" prefix: they are format identifiers, and
+wl-sync's committed route files and stamps carry them.
 
 Pure Python: no numpy and no pcbnew. `board_io.py` (KiCad's Python, task R1b) imports this
 to write the obstacle file and to read route files; the engine (numpy) imports it to read
@@ -10,7 +14,7 @@ placed board and read by `Grid.add_obstacles`. Coordinates are the board file's,
 first repeated), in either winding.
 
     {"schema": "wl-sync-route-obstacles", "version": 1, "units": "mm",
-     "board": "breakout.kicad_pcb", "placement_sha256": "<sha256 of the placed board file>",
+     "board": "board.kicad_pcb", "placement_sha256": "<sha256 of the placed board file>",
      "layers": ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"],
      "design": {"min_copper_edge_clearance": 0.5, "min_hole_clearance": 0.25,
                 "min_hole_to_hole": 0.25},       required: the board's own, from pcbnew

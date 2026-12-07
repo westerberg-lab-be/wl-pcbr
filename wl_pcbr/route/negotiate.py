@@ -1,4 +1,7 @@
-"""Negotiated congestion (task N3): `negotiate()`, PathFinder's loop over the grid A*.
+"""Negotiated congestion (wl-sync task N3): `negotiate()`, PathFinder's loop over the grid A*.
+
+Moved from wl-sync a49ee29 (hardware/gen/route/negotiate.py), unchanged but for this line;
+the history below is wl-sync's (its test file is tests/test_route_negotiate.py here).
 
 PathFinder (McMurchie and Ebeling, 1995), on the engine's own grid, rules and search. A
 group of connections is routed together, its copper soft (`Grid.add_copper(..., group=,

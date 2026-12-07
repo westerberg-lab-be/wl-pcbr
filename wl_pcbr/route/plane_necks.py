@@ -1,7 +1,13 @@
-"""The planes' necks, measured as the judge measures them (task R12 fix round 1). KiCad's
-Python only.
+"""The planes' necks, measured as the judge measures them (wl-sync task R12 fix round 1).
+KiCad's Python only.
 
-    python -m hardware.gen.route.plane_necks [--fills] PLACED OUT.json NET:LAYER[,...] ROUTE...
+    python -m wl_pcbr.route.plane_necks [--fills] PLACED OUT.json NET:LAYER[,...] ROUTE...
+
+Moved from wl-sync a49ee29 (hardware/gen/route/plane_necks.py). Two changes: the command
+line is this package's module, run in KiCad's Python by wl_pcbr.kicad.run_module; and
+main() no longer imports wl-sync's judge_layout.py to assert that its NECK_PIECE_MM2 and
+MAXERR equal these. This module now owns the two numbers (NECK_PIECE_MM2, MAXERR_NM), and a
+judge that measures necks must use or assert them (docs/porting.md, wl-sync).
 
 PLACED is the placed board (the generator's), each ROUTE a route file applied onto it in
 order (board_io.apply_to, which fills the zones as the driver does). For each NET:LAYER the
@@ -24,20 +30,15 @@ OUT.json holds each NET:LAYER's fill instead: its islands as rings of [x, y], mm
 from __future__ import annotations
 
 import json
-import os
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+from ..kicad import KICAD_PY, run_module  # noqa: F401  (KICAD_PY: where it runs)
+
 STEPS = [round(0.1 * k, 1) for k in range(1, 21)] + [2.5]
-NECK_PIECE_MM2 = 5.0          # judge_layout.Judge.NECK_PIECE_MM2 (checked in main())
-MAXERR_NM = 5000              # judge_layout.MAXERR
-ROOT = Path(__file__).resolve().parents[3]
-KICAD_PY = Path(os.environ.get(
-    "WL_KICAD_PYTHON",
-    "/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/"
-    "bin/python3"))
+NECK_PIECE_MM2 = 5.0          # wl-sync's judge_layout.Judge.NECK_PIECE_MM2 must equal it
+MAXERR_NM = 5000              # wl-sync's judge_layout.MAXERR must equal it
 
 
 def _pieces(poly, pcbnew, index: bool = False) -> list:
@@ -193,11 +194,7 @@ def fills_of(b, specs) -> dict:
 
 
 def main(argv: list[str]) -> int:
-    sys.path.insert(0, str(ROOT / "hardware" / "gen"))
-    import judge_layout as jl
-    assert jl.Judge.NECK_PIECE_MM2 == NECK_PIECE_MM2 and jl.MAXERR == MAXERR_NM, \
-        "plane_necks no longer measures as the judge does"
-    from hardware.gen.route.board_io import _load, apply_to
+    from wl_pcbr.route.board_io import _load, apply_to
     want_fills = argv[0] == "--fills"
     placed, out, specs, *routes = argv[1:] if want_fills else argv
     b = _load(Path(placed))
@@ -228,10 +225,8 @@ def _run(placed: Path, route_files: list, specs: list, flags: list) -> dict:
                 f = p
             files.append(str(f))
         out = Path(tmp) / "necks.json"
-        p = subprocess.run([str(KICAD_PY), "-m", "hardware.gen.route.plane_necks", *flags,
-                            str(placed),
-                            str(out), ",".join(specs), *files], cwd=ROOT, capture_output=True,
-                           text=True, env={**os.environ, "PYTHONPATH": str(ROOT)})
+        p = run_module("wl_pcbr.route.plane_necks", *flags, str(placed), str(out),
+                       ",".join(specs), *files)
         if p.returncode != 0:
             raise RuntimeError(f"plane_necks failed:\n{p.stderr[-3000:]}")
         return json.loads(out.read_text())

@@ -1,4 +1,7 @@
-"""A* over the routing grid (task R1a): `route_connection`.
+"""A* over the routing grid (wl-sync task R1a): `route_connection`.
+
+Moved from wl-sync a49ee29 (hardware/gen/route/search.py), unchanged but for this line;
+the history below is wl-sync's.
 
 The search is the NI trial router's (`search()` in git show trial-ni-opus:hardware/
 breakout/trial_route_ni.py): a heap A* over (cell, layer, heading), eight directions, turns

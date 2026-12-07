@@ -1,5 +1,7 @@
 """The routing grid: every obstacle as a distance field, thresholded per clearance case
-(task R1a; numpy).
+(wl-sync task R1a; numpy). Moved from wl-sync a49ee29 (hardware/gen/route/grid.py); the
+history below is wl-sync's. One change here: `rules` is required (wl-sync defaulted it to
+its breakout's rule files).
 
     g = Grid((x0, y0, x1, y1), pitch=0.05, rules=Rules.load(...))
     g.add_obstacles(json.load(open("obstacles.json")))     # stage.py's OBSTACLES_SCHEMA
@@ -9,13 +11,13 @@ The model is the NI trial router's (git show trial-ni-opus:hardware/breakout/
 trial_route_ni.py, class Model), moved to numpy and made exact per pair of nets. The trial
 kept one occupancy grid per clearance case, each cell holding the id of the one net whose
 copper lay within that case's distance, so its cases had to be fixed in advance (it drew
-every signal against N-13's 0.6 mm, panel net or not). Here every copper item, keep-out and
+every signal against the breakout's 0.6 mm panel clearance, panel net or not). Here every copper item, keep-out and
 hole keeps its own signed distance field (mm, float32, negative inside the item) over its
 bounding box grown by the largest distance any rule can ask, for the widest track any rule
 asks for (`reach`; `masks` refuses a wider one, which would under-enforce). A query for one net, one width
 and one window thresholds each field at the distance that pair of items needs, from
 `Rules`: clearance(this net, that item, layer) + half the track's width, or + the via's
-radius. So N-12, N-13, N-16 and the net-class clearances are each applied where they hold
+radius. So each custom rule and the net-class clearances are applied where they hold
 and nowhere else, and a rule changed in the rule files changes the router.
 
 A cell is a candidate track centre (or via centre); a track is drawn between centres of
@@ -28,9 +30,9 @@ What is held, and from what (`masks`):
   clearance, per layer, for a track; the largest over the via's layers for a via;
 - a via, also: hole to hole (`hole_to_hole`) from every drill, its own net's included
   (a drill is not a net: wl-shook's lessons §8); copper to hole (`hole_clearance`) from
-  every foreign or unplated drill; and the rules' via-to-pad physical clearance (N-16's web)
+  every foreign or unplated drill; and the rules' via-to-pad physical clearance (a mask web)
   from every pad it applies to, its own net's included (`Rules.via_pad_web`, which knows the
-  U3/U4 pad 9 exemption and which pads are SMD);
+  rule's exemptions and which pads are SMD);
 - a track, also: `hole_clearance` from every foreign or unplated drill;
 - keep-outs (rule areas): no track copper on a layer that forbids tracks, no via where any
   layer forbids vias;
@@ -55,7 +57,6 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import numpy as np
 
@@ -66,7 +67,6 @@ LI = {name: i for i, name in enumerate(LAYERS)}
 MARGIN = 0.01
 _HARD = {"group": None, "origin": "", "key": ""}
 NET_DTYPE = np.uint16
-_REPO = Path(__file__).resolve().parents[3]
 
 
 # ---- distance fields --------------------------------------------------------------------
@@ -157,7 +157,7 @@ class _Obj:
     layers: tuple                 # layer indices
     shape: Shape
     ctx: Item | None = None       # the item as the rules see it
-    web: float = 0.0              # N-16: a via's copper this far from it, any net (pads)
+    web: float = 0.0              # via-to-pad web: a via's copper this far from it, any net
     plated: bool = True           # holes
     forbids: frozenset = frozenset()
     name: str = ""
@@ -192,7 +192,10 @@ class Grid:
 
     def __init__(self, window: tuple[float, float, float, float], pitch: float = 0.05,
                  rules: Rules | None = None):
-        self.rules = rules if rules is not None else Rules.load(_REPO / "hardware" / "breakout")
+        if rules is None:
+            raise TypeError("Grid needs the board's rules: Grid(window, rules=Rules.load(dir, "
+                            "name))")
+        self.rules = rules
         self.pitch = float(pitch)
         x0, y0, x1, y1 = map(float, window)
         self.x0, self.y0 = x0, y0
@@ -503,7 +506,7 @@ class Grid:
                 if not own:
                     t = max(r.clearance(q.net, o.netname, LAYERS[L], q.a_via, o.ctx)
                             for L in o.layers)
-                if o.web:                      # physical_clearance (N-16), any net
+                if o.web:                      # physical_clearance (via to pad), any net
                     t = max(t, o.web)
                 if t > -math.inf:
                     vt = t + q.rv + MARGIN

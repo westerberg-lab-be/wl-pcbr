@@ -1,4 +1,6 @@
-"""The routing engine's only contact with pcbnew (task R1b, 2026-11-24). KiCad's Python only.
+"""The routing engine's only contact with pcbnew (wl-sync task R1b, 2026-11-24). KiCad's
+Python only. Moved from wl-sync a49ee29 (hardware/gen/route/board_io.py); the code is
+unchanged, and this docstring's history is wl-sync's (the refs it names are the breakout's).
 
     extract(board, out_json)          a placed board -> the obstacle file (stage.py's schema)
     apply(placed, route_files, out)   a placed board + route files -> the routed board, every
@@ -22,11 +24,12 @@ hardware/breakout/bakeoff/engine/), and generalised:
 - `apply` seeds KiCad's uuid generator and saves without touching the project files, so the
   same inputs give the same bytes (the routing plan's Review Focus 5).
 
-Command line (the driver, hardware/gen/route_breakout.py, calls these):
+Command line (the driver, wl_pcbr/driver.py, calls these, with the directory holding the
+wl_pcbr package on PYTHONPATH):
 
-    <kicad python> -m hardware.gen.route.board_io extract BOARD OUT.json
-    <kicad python> -m hardware.gen.route.board_io apply PLACED OUT NETS_FILE ROUTE.json...
-    <kicad python> -m hardware.gen.route.board_io copper BOARD OUT.json
+    <kicad python> -m wl_pcbr.route.board_io extract BOARD OUT.json
+    <kicad python> -m wl_pcbr.route.board_io apply PLACED OUT NETS_FILE ROUTE.json...
+    <kicad python> -m wl_pcbr.route.board_io copper BOARD OUT.json
 
 `apply` prints one JSON line, {"routed": n, "board": n, "nets": n}: the unrouted-connection
 count over the nets in NETS_FILE (one per line) and over the whole board. A BoardError

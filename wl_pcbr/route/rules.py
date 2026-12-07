@@ -1,17 +1,22 @@
-"""The breakout board's routing rules, read at run time from its rule files (task R1a).
+"""A board's routing rules, read at run time from its rule files.
 
-    Rules.load(hardware/breakout) -> Rules
+    Rules.load(directory, name) -> Rules    reads directory/NAME.kicad_dru and NAME.kicad_pro
 
 Every width and clearance the engine uses comes from here, and every one of them is read
-from `breakout.kicad_dru` (the custom rules: N-1 to N-8 widths, N-12, N-13 and its U11
-exemption, N-16, S-5) and `breakout.kicad_pro` (the net classes, their patterns, and the
-board's design-rule floors). Nothing is copied by hand, so a rule changed in those files
-changes the router (plan, Review Focus 2). Pure Python: no numpy and no pcbnew, so KiCad's
-Python can import it too.
+from the board's `.kicad_dru` (its custom rules) and `.kicad_pro` (the net classes, their
+patterns, and the board's design-rule floors). Nothing is copied by hand, so a rule changed
+in those files changes the router. Pure Python: no numpy and no pcbnew, so KiCad's Python
+can import it too.
+
+Moved from wl-sync a49ee29 (hardware/gen/route/rules.py), where the rule files were fixed
+to the breakout board's (hardware/breakout/breakout.kicad_dru and .kicad_pro). Here the
+directory and the file stem are the caller's, and no rule of any board is named in this
+module: a rule set's own rule IDs belong to its board (`Rules.nets_named_by(prefix)` is how
+a board asks for the nets one of its rules names).
 
 How the custom rules are read. The .kicad_dru is parsed as s-expressions, and each rule's
 condition is compiled from KiCad's expression language into a Python predicate over two
-item descriptions, A and B (`Item`). Only the forms this board's rules use are understood:
+item descriptions, A and B (`Item`). Only these forms are understood:
 `||`, `&&`, `!`, parentheses, `X.NetName == 'n'`, `X.NetClass == 'c'`, `X.Type == 't'`,
 `X.Pad_Type == 't'`, `X.Pad_Number == 'n'`, `A.Net != B.Net` (and `==`),
 `X.memberOfFootprint('R')`, `X.existsOnLayer('L')` and `X.intersectsCourtyard('R')`.
@@ -25,12 +30,14 @@ layer and condition match (with A and B either way round) wins; with none, the n
 classes' value (the larger of the two for a clearance); and never below the board's floor
 (`min_clearance`, `min_track_width`).
 
-Board-level clearances that the .kicad_pro leaves at KiCad's defaults: copper to the board
+Board-level clearances that a .kicad_pro may leave at KiCad's defaults: copper to the board
 edge 0.5 mm, copper to a hole 0.25 mm, hole to hole 0.25 mm. These are KiCad 10.0.5's
 defaults for `min_copper_edge_clearance`, `min_hole_clearance` and `min_hole_to_hole`
-(pcbnew reports exactly these on breakout.kicad_pcb, whose .kicad_pro sets none of them);
+(pcbnew reported exactly these on wl-sync's breakout, whose .kicad_pro sets none of them);
 a value in the .kicad_pro replaces them. `board_io.extract()` records the board's own
 values in the obstacle file, and `Grid.add_obstacles` refuses a file that disagrees.
+
+The engine models four copper layers, F.Cu, In1.Cu, In2.Cu and B.Cu (`LAYERS`).
 """
 from __future__ import annotations
 
@@ -45,8 +52,8 @@ LAYERS = ("F.Cu", "In1.Cu", "In2.Cu", "B.Cu")
 OUTER = frozenset({"F.Cu", "B.Cu"})
 INNER = frozenset({"In1.Cu", "In2.Cu"})
 
-# KiCad 10.0.5's defaults for the three board-level rules breakout.kicad_pro does not set
-# (see the module docstring); a value in the .kicad_pro's design_settings.rules wins.
+# KiCad 10.0.5's defaults for the three board-level rules a .kicad_pro may not set (see
+# the module docstring); a value in the .kicad_pro's design_settings.rules wins.
 KICAD_DEFAULTS = {"min_copper_edge_clearance": 0.5, "min_hole_clearance": 0.25,
                   "min_hole_to_hole": 0.25, "min_clearance": 0.0, "min_track_width": 0.0}
 
@@ -60,8 +67,9 @@ class Item:
     """One side (A or B) of a rule's condition: a copper item as KiCad's DRC sees it.
 
     `courtyards` is the set of footprints whose courtyard the item intersects. The engine
-    asks about tracks it has not drawn yet, so it passes none: S-5's courtyard rules relax
-    a width, and leaving them out can only make a track wider than it need be."""
+    asks about tracks it has not drawn yet, so it passes none: a courtyard rule that relaxes
+    a width is then not applied, and leaving it out can only make a track
+    wider than it need be."""
     type: str = "Track"             # 'Track', 'Via' or 'Pad'
     net: str = ""
     netclass: str = "Default"
@@ -110,7 +118,7 @@ def _mm(v: str) -> float:
     return float(m.group(1))
 
 
-# ---- KiCad's condition language, the subset this board uses --------------------------------
+# ---- KiCad's condition language, the subset the engine reads -------------------------------
 _CTOK = re.compile(r"\s*(\|\||&&|!=|==|!|\(|\)|'[^']*'|[AB]\.[A-Za-z_]+)")
 
 
@@ -181,7 +189,7 @@ class _Cond:
             parts.append(self._and())
         if len(parts) == 1:
             return parts[0]
-        # 129 `A.NetName == '...'` joined by || (N-13): one set lookup instead
+        # many `A.NetName == '...'` joined by || (a list of a hundred nets): one set lookup
         sets = [p for p in parts if isinstance(p, _NameIs)]
         if len(sets) == len(parts) and len({p.side for p in sets}) == 1:
             return _NameIs(sets[0].side, frozenset().union(*(p.names for p in sets)))
@@ -325,8 +333,8 @@ def parse_dru(text: str) -> list[Rule]:
             else:
                 raise RulesError(f"rule {name!r}: clause {head!r} not understood")
         if "physical_clearance" in cons:
-            # The engine applies physical_clearance only between a via and a pad (N-16's
-            # web, Rules.via_pad_web). Any other pair it would silently not enforce.
+            # The engine applies physical_clearance only between a via and a pad (a solder-
+            # mask web, Rules.via_pad_web). Any other pair it would silently not enforce.
             c = cond.conjuncts if cond is not None else frozenset()
             pairs = ({"A.Type == 'Via'", "B.Type == 'Pad'"}, {"B.Type == 'Via'", "A.Type == 'Pad'"})
             if not any(p <= c for p in pairs):
@@ -338,15 +346,19 @@ def parse_dru(text: str) -> list[Rule]:
     return rules
 
 
-def rules_digest(dru_text: str, net_settings: dict, board: dict) -> str:
+def rules_digest(dru_text: str, net_settings: dict, board: dict, stem: str) -> str:
     """`Rules.sha256`: what the engine reads, not the files' bytes. The .kicad_dru's rules
     as parsed (comments and layout do not count), the .kicad_pro's net_settings, and the
     effective board-level rules after KiCad's defaults (all of KICAD_DEFAULTS' keys), each
-    as canonical JSON. A route file records it as rules_sha256 (task R1b), and the driver
-    refuses to replay one recorded under other rules."""
+    as canonical JSON. A route file records it as rules_sha256, and the driver refuses to
+    replay one recorded under other rules.
+
+    `stem` is the rule files' stem. Each part is labelled with its file's name, as wl-sync
+    labelled them ("breakout.kicad_dru rules"), so that the same files give the same digest
+    here as there and wl-sync's committed route files stay fresh when it switches."""
     digest = hashlib.sha256()
-    for name, data in (("breakout.kicad_dru rules", _sexpr(dru_text)),
-                       ("breakout.kicad_pro net_settings", net_settings),
+    for name, data in ((f"{stem}.kicad_dru rules", _sexpr(dru_text)),
+                       (f"{stem}.kicad_pro net_settings", net_settings),
                        ("board rules", {k: float(board[k]) for k in sorted(KICAD_DEFAULTS)})):
         digest.update(name.encode() + b"\0" +
                       json.dumps(data, sort_keys=True, separators=(",", ":")).encode() + b"\0")
@@ -362,16 +374,18 @@ class Rules:
     board: dict                       # min_copper_edge_clearance etc., mm
     # rules_digest(): the parsed .kicad_dru, net_settings and the effective board dict,
     # not the files' bytes (a comment, or a .kicad_pro setting that is no rule, does not
-    # change it). A route file records it as rules_sha256 (task R1b).
+    # change it). A route file records it as rules_sha256.
     sha256: str
     source: Path | None = None
     _cache: dict = field(default_factory=dict, repr=False)
 
     @classmethod
-    def load(cls, breakout_dir: Path) -> "Rules":
-        breakout_dir = Path(breakout_dir)
-        dru_p = breakout_dir / "breakout.kicad_dru"
-        pro_p = breakout_dir / "breakout.kicad_pro"
+    def load(cls, directory: Path, name: str) -> "Rules":
+        """The rules in `directory`/`name`.kicad_dru and `name`.kicad_pro: the board's rule
+        files, as kicad-cli reads them beside `name`.kicad_pcb."""
+        directory = Path(directory)
+        dru_p = directory / f"{name}.kicad_dru"
+        pro_p = directory / f"{name}.kicad_pro"
         dru_b, pro_b = dru_p.read_bytes(), pro_p.read_bytes()
         pro = json.loads(pro_b)
         ns = pro["net_settings"]
@@ -380,7 +394,7 @@ class Rules:
             classes[c["name"]] = {k: float(c[k]) for k in
                                   ("clearance", "track_width", "via_diameter", "via_drill")}
         if "Default" not in classes:
-            raise RulesError("breakout.kicad_pro has no Default net class")
+            raise RulesError(f"{pro_p.name} has no Default net class")
         patterns = [(p["netclass"], p["pattern"]) for p in (ns.get("netclass_patterns") or [])]
         for nc, _ in patterns:
             if nc not in classes:
@@ -393,7 +407,7 @@ class Rules:
                       if k in KICAD_DEFAULTS})
         dru_text = dru_b.decode()
         return cls(classes, patterns, parse_dru(dru_text), board,
-                   rules_digest(dru_text, ns, board), breakout_dir)
+                   rules_digest(dru_text, ns, board, name), directory)
 
     # -- net classes --------------------------------------------------------------------------
     def netclass(self, net: str) -> str:
@@ -420,7 +434,7 @@ class Rules:
     # -- widths ---------------------------------------------------------------------------------
     def width(self, net: str) -> float:
         """The width the router draws a track of `net` at: its net class's width, and never
-        under a track_width rule's minimum (N-1 to N-8) or the board's floor."""
+        under a track_width rule's minimum or the board's floor."""
         key = ("w", net)
         if key not in self._cache:
             a = self.item(net)
@@ -452,8 +466,8 @@ class Rules:
 
     def via_pad_web(self, smd: bool, ref: str = "", num: str = "", net: str = "",
                     layers=("F.Cu",)) -> float:
-        """N-16's physical clearance from a via's copper to a pad (any net, its own
-        included); 0.0 where no rule asks one."""
+        """The rules' physical clearance from a via's copper to a pad (any net, its own
+        included), as a solder-mask web rule asks it; 0.0 where no rule asks one."""
         b = Item(type="Pad", net=net, netclass=self.netclass(net) if net else "Default",
                  footprint=ref, pad_number=str(num), pad_type="SMD" if smd else "Through-hole",
                  layers=frozenset(layers))
@@ -466,7 +480,8 @@ class Rules:
     # -- vias and board-level rules ---------------------------------------------------------
     @property
     def via(self) -> tuple[float, float]:
-        """(diameter, drill) of every via (N-14): one size for every net class."""
+        """(diameter, drill) of every via: the engine draws one size, so every net class
+        must agree on it."""
         sizes = {(c["via_diameter"], c["via_drill"]) for c in self.netclasses.values()}
         if len(sizes) != 1:
             raise RulesError(f"net classes disagree on the via: {sorted(sizes)}")
@@ -484,13 +499,16 @@ class Rules:
     def hole_to_hole(self) -> float:
         return self.board["min_hole_to_hole"]
 
-    @property
-    def panel_nets(self) -> frozenset:
-        """N-13's nets: those its outer-layer clearance rule names on the A side."""
-        found = [r for r in self.rules if r.name.startswith("N-13 ") and "clearance" in
+    def nets_named_by(self, prefix: str) -> frozenset:
+        """The nets named on the A side (`A.NetName == '...'`) of the one clearance rule
+        whose name starts with `prefix`. Refuses none or several such rules. (wl-sync's
+        `Rules.panel_nets` was this with its board's prefix fixed in the library;
+        docs/porting.md.)"""
+        found = [r for r in self.rules if r.name.startswith(prefix) and "clearance" in
                  r.constraints and r.cond is not None and r.cond.a_names]
         if len(found) != 1:
-            raise RulesError(f"expected one N-13 clearance rule naming nets, found {len(found)}")
+            raise RulesError(f"expected one clearance rule named {prefix!r}... naming nets, "
+                             f"found {len(found)}")
         return frozenset(found[0].cond.a_names)
 
     @property

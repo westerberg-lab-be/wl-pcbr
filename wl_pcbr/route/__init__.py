@@ -1,18 +1,20 @@
-"""The breakout board's routing engine (task R1a, 2026-11-24).
+"""The routing engine: a grid maze router with negotiated congestion, driven stage by stage.
 
-A grid maze router grown from the NI-island trial router (git show trial-ni-opus:
-hardware/breakout/trial_route_ni.py), with its rasterisation and search moved to numpy.
+Moved from wl-sync a49ee29 (hardware/gen/route/), where it routed the breakout board. It
+grew there from the NI-island trial router, with its rasterisation and search moved to
+numpy.
 
-    rules.py   Rules.load(breakout_dir): widths and clearances from the rule files (no numpy)
+    rules.py   Rules.load(directory, name): widths and clearances from the rule files (no numpy)
     stage.py   the obstacle-file and route-file schemas, Pad, RouteResult (no numpy)
     grid.py    Grid: obstacles as distance fields, thresholded per clearance case (numpy)
     search.py  route_connection(): A* over the grid (numpy)
-    negotiate.py negotiate(): negotiated congestion (PathFinder) over route_connection (N3)
-    board_io.py  extract() and apply(): the only pcbnew code (KiCad's Python; task R1b,
-               not imported here). The driver is hardware/gen/route_breakout.py.
+    negotiate.py negotiate(): negotiated congestion (PathFinder) over route_connection
+    board_io.py  extract() and apply(): the only pcbnew code (KiCad's Python; not imported
+               here). The driver is wl_pcbr/driver.py.
+    plane_necks.py  a pour's necks, measured in KiCad's Python (not imported here)
 
-rules and stage import without numpy, so KiCad's Python (task R1b's board_io) can use them;
-the names below that need numpy are imported only when numpy is there.
+rules and stage import without numpy, so KiCad's Python (board_io) can use them; the names
+below that need numpy are imported only when numpy is there.
 """
 from .rules import Rules, RulesError  # noqa: F401
 from .stage import (OBSTACLES_SCHEMA, Pad, RouteResult, assert_stayed_local,  # noqa: F401
