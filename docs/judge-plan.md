@@ -22,9 +22,6 @@ tangled with the breakout throughout:
 - `FIXED` compares the breakout's fixed parts (`cbp.PANEL`, `cbp.STRADDLERS`, `NT1`, `J1`)
   and lets mounting-hole keep-outs be added.
 
-Moving it in a few hours would have meant moving it broken or moving the breakout with it.
-Items 1 to 3 of v0 were done instead, and this plan written.
-
 ## What moves, and what stays
 
 Moves to `wl_pcbr/judge/` (generic):

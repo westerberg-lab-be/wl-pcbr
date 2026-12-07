@@ -140,7 +140,7 @@ _ATTR = {"NetName": "net", "NetClass": "netclass", "Type": "type", "Pad_Type": "
 
 class _Cond:
     """A compiled condition: a predicate f(A, B) -> bool, plus the net-name literals it
-    tests A against (for `Rules.panel_nets`)."""
+    tests A against (for `Rules.nets_named_by`)."""
 
     def __init__(self, text: str):
         self.text = text
