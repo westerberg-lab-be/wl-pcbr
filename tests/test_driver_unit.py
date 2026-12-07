@@ -101,3 +101,33 @@ def test_a_route_file_must_be_named_for_its_stage(tmp_path):
     (tmp_path / "stage-02.json").write_text(json.dumps({"stage": 3}))
     with pytest.raises(driver.Refused, match="holds stage 3, not 2"):
         driver.route_files(p)
+
+
+def test_a_project_built_in_python_resolves_relative_paths(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    p = driver.Project(root=".", name="b", board_dir="hw", routes="hw/routes",
+                       stages="hw/stages", build="build/route", place=("{python}", "g.py"))
+    assert p.root == tmp_path.resolve()
+    assert p.board == tmp_path.resolve() / "hw" / "b.kicad_pcb"
+    assert p.stamp == tmp_path.resolve() / "hw" / "routes" / "built.json"
+    assert p.place == ["{python}", "g.py"]
+    monkeypatch.chdir("/")                               # later, from anywhere else
+    assert p.rel(p.board) == driver.Path("hw/b.kicad_pcb")
+
+
+def test_due_keys_does_not_leave_the_project_on_sys_path(tmp_path):
+    import sys
+    pytest.importorskip("tomllib")
+    (tmp_path / "wlpcbr_test_keys.py").write_text("def keys():\n    return ['S-7']\n")
+    (tmp_path / "pcbr.toml").write_text('''[project]
+name = "b"
+board_dir = "hw"
+routes = "hw/routes"
+stages = "hw/stages"
+place = []
+due_keys = "wlpcbr_test_keys:keys"
+''')
+    p = driver.Project.load(tmp_path / "pcbr.toml")
+    assert driver.bad_due(p, ["S-7", "X-1"]) == ["X-1"]
+    assert str(tmp_path) not in sys.path
+

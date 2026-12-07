@@ -7,8 +7,15 @@ Moved from wl-sync a49ee29 (hardware/gen/route_breakout.py), where it built the 
 board, and cut loose from that board: every path, the placement generator, the judge's
 check list and the names used in messages now come from a `Project` (below), read from a
 small TOML file or built in Python by the board's own wrapper. What it does is wl-sync's,
-step for step; docs/v0-report.md lists the few differences, none of which changes a
-refusal, an output file or its bytes.
+step for step, with these differences (docs/v0-report.md has every one):
+
+- Without `due_keys` (no judge named), a stage's DUE is recorded in its route file and in
+  due.txt but not checked against any judge's keys; `route` says so. wl-sync always checked
+  it against its judge's CLASSES, and refused an unknown entry before the search.
+- No contract file is retired unless the project lists it in `retired`. wl-sync's driver
+  removed its retired routes/routed.nets at every build; a project that still has one names
+  it there.
+- Messages name the project's `command` and file stem, not route_breakout.py and breakout.
 
 `build` places the board (the project's `place` command, into BUILD/placed), replays every
 route file ROUTES/stage-NN.json (through stage N, if given) onto it with no search, fills
@@ -145,6 +152,16 @@ class Project:
     stamp_schema: str = "wl-sync-route-built"
     retired: tuple = ()
 
+    def __post_init__(self):
+        # a Project built in Python may give relative paths: the root is taken from the
+        # working directory, every other path from the root, as Project.load() does
+        self.root = Path(self.root).resolve()
+        for f in ("board_dir", "routes", "stages", "build"):
+            v = Path(getattr(self, f))
+            setattr(self, f, v if v.is_absolute() else self.root / v)
+        self.place = list(self.place)
+        self.retired = tuple(self.retired)
+
     @property
     def board(self) -> Path:
         return self.board_dir / f"{self.name}.kicad_pcb"
@@ -180,15 +197,27 @@ class Project:
             mod, _, fn = due.partition(":")
 
             def hook(mod=mod, fn=fn, root=root):
-                if str(root) not in sys.path:
-                    sys.path.insert(0, str(root))
-                return set(getattr(importlib.import_module(mod), fn)())
+                return set(getattr(_import_from(root, mod), fn)())
         return cls(root=root, name=d["name"], board_dir=root / d["board_dir"],
                    routes=root / d["routes"], stages=root / d["stages"],
                    build=root / d.get("build", "build/route"), place=list(d["place"]),
                    command=d.get("command", f"python -m wl_pcbr.driver --project {path.name}"),
                    due_keys=hook, stamp_schema=d.get("stamp_schema", "wl-sync-route-built"),
                    retired=tuple(d.get("retired", ())))
+
+
+def _import_from(root: Path, mod: str):
+    """Import `mod` (dotted) with `root` first on sys.path for this import only: the
+    project's directory does not stay on the path, so it cannot shadow later imports."""
+    entry = str(root)
+    sys.path.insert(0, entry)
+    try:
+        return importlib.import_module(mod)
+    finally:
+        try:
+            sys.path.remove(entry)
+        except ValueError:
+            pass
 
 
 # ---- the pieces -----------------------------------------------------------------------------
