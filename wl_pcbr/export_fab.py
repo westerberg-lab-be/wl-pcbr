@@ -64,7 +64,8 @@ in BOM", with "detailed specification of components" (its help page "Will you re
 substitutes when you quote?", read 2026-12-06): `Substitutes` is that column, Yes or No on
 every row the BOM uses, and a Yes row's `Spec` is the specification a substitute must meet,
 which becomes the line's Description (a No row's Spec, when set, describes the part the
-same way). `PCBWay` "off" leaves a fitted part off the turnkey order (in wl-sync, a chassis
+same way). Two rows on one MPN line must give the same Spec, or the run stops (a fix from
+wl-shook 22a401d: wl-sync kept the first row's and dropped the other silently). `PCBWay` "off" leaves a fitted part off the turnkey order (in wl-sync, a chassis
 stud chosen with the panel); JLCPCB's files do not read it.
 
 The KiCad tools stamp each file with the time it was written; this rewrites those stamps to
@@ -357,6 +358,9 @@ def pcbway(parts: list[dict], pmap: list[dict], pos: list[dict], types: dict[str
             raise FabError(f"{mpn}: one part on two footprints, {line[2]} and {fp}")
         if line[3].get("Substitutes") != r.get("Substitutes"):
             raise FabError(f"{mpn}: one part, Substitutes both Yes and No")
+        if line[3].get("Spec", "") != r.get("Spec", ""):
+            raise FabError(f"{mpn}: one part, two Specs: {line[3].get('Spec', '')!r} and "
+                           f"{r.get('Spec', '')!r}")
         line[0].append(ref)
         if p["Value"] not in line[1]:
             line[1].append(p["Value"])
