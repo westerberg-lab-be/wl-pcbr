@@ -55,7 +55,7 @@ map's Manufacturer and MPN: the design's part, never the `JLC MPN`. That is the 
 the JLCPCB list is matched from: a schematic made with kicad_sch.py carries no MPN or
 manufacturer field. A part with no MPN in the map keeps its line with the MPN cell empty
 and its Description beginning "NO MPN", so PCBWay's quote flags it rather than guessing.
-The map may say so in words: an MPN of "NO MPN" is read as none. A PENDING marker (in MPN,
+The map may say so in words: in PCBWay's files an MPN of "NO MPN" is read as none. A PENDING marker (in MPN,
 or a `Status` of pending) stops the run: a part still being chosen is never ordered by its
 marker (both fixes from wl-shook fe8cb53).
 Type is the footprint's own: SMD or through hole (KiCad's footprint attribute; one with
@@ -243,15 +243,18 @@ def placement(part: dict, row: dict) -> str:
 
 
 def _mpn(row: dict) -> str:
-    """The row's MPN, or "" for none: an empty cell or the map's NO MPN marker (a fix from
-    wl-shook fe8cb53: the marker was otherwise ordered as if it were a part number)."""
+    """The row's MPN for PCBWay's files, or "" for none: an empty cell or the map's NO MPN
+    marker (a fix from wl-shook fe8cb53: the marker was otherwise ordered as if it were a part
+    number). JLCPCB's files order by LCSC number and do not read it."""
     mpn = row["MPN"]
     return "" if mpn in ("", NO_MPN) or (row["Value"] == "*" and not mpn) else mpn
 
 
 def jlc_mpn(row: dict) -> str:
-    """The part JLCPCB places for a map row: its `JLC MPN` if set, else its MPN."""
-    return row.get("JLC MPN") or _mpn(row)
+    """The part JLCPCB places for a map row: its `JLC MPN` if set, else its MPN. The map's NO
+    MPN marker is read only by PCBWay's files (_mpn()), as in wl-shook, which writes no JLCPCB
+    files."""
+    return row.get("JLC MPN") or row["MPN"]
 
 
 def write_csv(path: Path, header: list[str], rows: list[list]) -> None:
