@@ -36,8 +36,11 @@ the code is KiCad's standard install location on macOS.
 ## Behaviour changes
 
 None changes a refusal or an output byte for a caller that passes the breakout's own values,
-except the four wl-shook fixes, which change outputs on purpose and only for the inputs they
-name. Kept on purpose for byte-identity: the uuid seed namespace `wl-sync:kicad_pcb:<seed>`,
+except the four wl-shook fixes, which change outputs on purpose for the inputs they name. One
+of those inputs is the breakout's own: its parts map (wl-sync a49ee29, `jlc-parts.csv` rows 24
+and 27) has two Specs on MPN 0603WAF1002T5E, both in use, so `export()` on the breakout now
+stops with FabError. wl-sync must make the two Specs match before it switches
+(`docs/porting.md`, wl-sync). Kept on purpose for byte-identity: the uuid seed namespace `wl-sync:kicad_pcb:<seed>`,
 the generator name `wl-sync-gen`, the obstacle schema `wl-sync-route-obstacles` and the stamp
 schema `wl-sync-route-built`. `Rules.sha256` for the breakout's rule files (stem `breakout`)
 was checked equal to wl-sync's: 8068edc5bb0d.

@@ -64,8 +64,14 @@ forks of wl-pcbr at v0's sha, and stay in tree. When rev B settles:
   helpers that are not in v0 (pad_vias and the rest) and the judge's board readings.
 - `export_fab.py`'s callers pass the breakout's four paths.
 
-The four export_fab fixes below change wl-sync's outputs only where its parts map has two
-Specs on one MPN line, a PENDING marker, a "NO MPN" marker, or a JP/RV part.
+The four export_fab fixes below change wl-sync's outputs where its parts map has two Specs on
+one MPN line, a PENDING marker, a "NO MPN" marker, or a JP/RV part. **wl-sync's map has the
+first case today.** At a49ee29, rows 24 and 27 of `hardware/breakout/fab/jlc-parts.csv`
+(the values "10.0k" and "10k") both carry MPN 0603WAF1002T5E, with Specs "10.0k ohm, 1%,
+1/10 W, 0603 thick-film chip resistor" and "10k ohm, 1%, ...". Both are in use (R2 and R4;
+R24 and eight others), and both land on one PCBWay line (line 32 of the committed
+`breakout-bom-pcbway.csv`, eleven parts). wl-pcbr's `pcbway()` refuses that line. **wl-sync
+must make the two Specs match before it switches**; it has not been changed here.
 
 ## wl-shook
 
