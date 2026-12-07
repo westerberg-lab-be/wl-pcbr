@@ -131,3 +131,45 @@ due_keys = "wlpcbr_test_keys:keys"
     assert driver.bad_due(p, ["S-7", "X-1"]) == ["X-1"]
     assert str(tmp_path) not in sys.path
 
+
+# ---- the stale-route refusals, without KiCad ---------------------------------------------
+PLACED, RULES = "a" * 64, "b" * 64
+
+
+def bare_project(tmp_path) -> "driver.Project":
+    return driver.Project(root=tmp_path, name="b", board_dir=tmp_path / "hw",
+                          routes=tmp_path / "hw" / "routes", stages=tmp_path / "stages",
+                          build=tmp_path / "build", place=[])
+
+
+def write_route(p, n: int, placement=PLACED, rules=RULES):
+    r = RouteResult(stage=n, name="t", placement_sha256=placement, rules_sha256=rules)
+    r.add_track("N1", "F.Cu", 0.2, [[0, 0], [1, 0]])
+    p.routes.mkdir(parents=True, exist_ok=True)
+    f = p.routes / f"stage-{n:02d}.json"
+    f.write_text(r.to_json())
+    return f
+
+
+def test_check_fresh_refuses_a_route_file_from_another_placement_or_rules(tmp_path):
+    p = bare_project(tmp_path)
+    f = write_route(p, 1)
+    got = driver.check_fresh(p, {1: f}, PLACED, RULES)                  # the control
+    assert [r.stage for r in got] == [1]
+    with pytest.raises(driver.Refused, match="stale placement: hw/routes/stage-01.json"):
+        driver.check_fresh(p, {1: f}, "c" * 64, RULES)
+    with pytest.raises(driver.Refused, match="stale rules: hw/routes/stage-01.json"):
+        driver.check_fresh(p, {1: f}, PLACED, "c" * 64)
+
+
+def test_check_route_files_refuses_a_route_file_edited_since_the_build(tmp_path):
+    import hashlib
+    p = bare_project(tmp_path)
+    f = write_route(p, 1)
+    p.stamp.write_text(json.dumps({"route_files": {
+        f.name: hashlib.sha256(f.read_bytes()).hexdigest()}}))
+    driver.check_route_files(p, {1: f})                                 # the control
+    f.write_text(f.read_text().replace('"N1"', '"N2"'))
+    with pytest.raises(driver.Refused, match="hand-edited route file: hw/routes/stage-01.json"):
+        driver.check_route_files(p, {1: f})
+    driver.check_route_files(p, {1: f}, skip={1})                       # route N replaces it
