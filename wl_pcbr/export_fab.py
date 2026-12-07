@@ -55,6 +55,9 @@ map's Manufacturer and MPN: the design's part, never the `JLC MPN`. That is the 
 the JLCPCB list is matched from: a schematic made with kicad_sch.py carries no MPN or
 manufacturer field. A part with no MPN in the map keeps its line with the MPN cell empty
 and its Description beginning "NO MPN", so PCBWay's quote flags it rather than guessing.
+The map may say so in words: an MPN of "NO MPN" is read as none. A PENDING marker (in MPN,
+or a `Status` of pending) stops the run: a part still being chosen is never ordered by its
+marker (both fixes from wl-shook fe8cb53).
 Type is the footprint's own: SMD or through hole (KiCad's footprint attribute; one with
 neither, by its pads). PCBWay's centroid lists "only surface mounting parts" (its assembly
 file requirements page, pcbway.com/assembly-file-requirements.html, read 2026-12-06).
@@ -96,6 +99,7 @@ GERBERS = {"F.Cu": "F_Cu.gtl", "In1.Cu": "In1_Cu.g1", "In2.Cu": "In2_Cu.g2",
            "F.Mask": "F_Mask.gts", "B.Mask": "B_Mask.gbs", "Edge.Cuts": "Edge_Cuts.gm1"}
 DRILLS = ["PTH.drl", "NPTH.drl", "PTH-drl_map.gbr", "NPTH-drl_map.gbr"]
 STAMP = "2000-01-01T00:00:00"    # what every write-time stamp is rewritten to
+NO_MPN = "NO MPN"                # the parts map's marker for a part no source could fill
 
 
 
@@ -205,6 +209,9 @@ def read_map(path: Path) -> list[dict]:
             raise FabError(f"{path.name}: PCBWay {r['PCBWay']!r} for {r['Value']!r}")
         if r.get("Substitutes", "") not in ("", "Yes", "No"):
             raise FabError(f"{path.name}: Substitutes {r['Substitutes']!r} for {r['Value']!r}")
+        # a fix from wl-shook fe8cb53: an unresolved part is never ordered by its marker
+        if "PENDING" in r.get("MPN", "").upper() or r.get("Status", "").lower() == "pending":
+            raise FabError(f"{path.name}: {r['Value']!r} is PENDING; write {NO_MPN!r} or a part")
     return rows
 
 
@@ -235,9 +242,16 @@ def placement(part: dict, row: dict) -> str:
     return "dnp" if part["DNP"] else row["Placement"]
 
 
+def _mpn(row: dict) -> str:
+    """The row's MPN, or "" for none: an empty cell or the map's NO MPN marker (a fix from
+    wl-shook fe8cb53: the marker was otherwise ordered as if it were a part number)."""
+    mpn = row["MPN"]
+    return "" if mpn in ("", NO_MPN) or (row["Value"] == "*" and not mpn) else mpn
+
+
 def jlc_mpn(row: dict) -> str:
     """The part JLCPCB places for a map row: its `JLC MPN` if set, else its MPN."""
-    return row.get("JLC MPN") or row["MPN"]
+    return row.get("JLC MPN") or _mpn(row)
 
 
 def write_csv(path: Path, header: list[str], rows: list[list]) -> None:
@@ -387,7 +401,7 @@ def pcbway(parts: list[dict], pmap: list[dict], pos: list[dict], types: dict[str
             off.append(ref)
             continue
         fp = p["Footprint"].split(":", 1)[-1]
-        mpn = "" if r["Value"] == "*" and not r["MPN"] else r["MPN"]
+        mpn = _mpn(r)
         k = (mpn, r["Manufacturer"]) if mpn else (pmap.index(r), p["Value"], fp)
         line = lines.setdefault(k, [[], [], fp, r])
         if line[2] != fp:
@@ -412,7 +426,7 @@ def pcbway(parts: list[dict], pmap: list[dict], pos: list[dict], types: dict[str
         if sub == "Yes" and not spec:
             raise FabError(f"{refs}: Substitutes Yes needs the Spec a substitute must meet")
         desc = f"{KINDS.get(prefix, 'Part')}, {spec or ' / '.join(values)}"
-        mpn = "" if r["Value"] == "*" and not r["MPN"] else r["MPN"]
+        mpn = _mpn(r)
         if not mpn:
             desc = f"NO MPN in the sources: {desc}. {r['Note']}"
             missing += refs

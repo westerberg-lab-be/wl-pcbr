@@ -195,3 +195,26 @@ def test_jumpers_and_trimmers_have_their_kinds(tmp_path):
     got = {r["Designator"]: r["Description"] for r in rows(tmp_path / "t-bom-pcbway.csv")}
     assert got == {"JP1": "Jumper, 2-pin jumper", "RV1": "Trimmer, 10k trimmer"}
 
+
+
+def test_read_map_refuses_pending_and_no_mpn_is_an_empty_mpn(tmp_path):
+    """A PENDING marker in MPN or Status stops the run; the map's "NO MPN" marker is read as
+    an empty MPN, so the line keeps its NO MPN flag and no part is ordered by that name
+    (wl-shook fe8cb53). The control: a map with neither reads."""
+    header = MAP_HEADER + ["Status"]
+    base = ["10k", "R_0603*", "jlc", "C25804", "basic", "M", "R10K", "ok", "", "", "", "Yes",
+            "10k", ""]
+    for i, v in ((6, "PENDING (quote)"), (13, "pending")):
+        bad = list(base)
+        bad[i] = v
+        ef.write_csv(tmp_path / "m.csv", header, [bad])
+        with pytest.raises(ef.FabError, match="PENDING"):
+            ef.read_map(tmp_path / "m.csv")
+    ef.write_csv(tmp_path / "m.csv", header, [base])
+    assert ef.read_map(tmp_path / "m.csv")[0]["MPN"] == "R10K"
+    part = [dict(PART, Reference="R1")]
+    got = ef.pcbway(part, [dict(ROW, MPN="NO MPN", Manufacturer="")], POS, {"R1": "SMD"},
+                    tmp_path, "t")
+    line = rows(tmp_path / "t-bom-pcbway.csv")[0]
+    assert line["MPN"] == "" and line["Description"].startswith("NO MPN in the sources")
+    assert got["pcbway_no_mpn"] == ["R1"]
