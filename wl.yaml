@@ -1,0 +1,143 @@
+schema: 1
+slug: wl-pcbr
+class: resource
+lifecycle: scaffolded
+visibility: public
+remote: https://github.com/westerberg-lab-be/wl-pcbr.git
+
+summary: >-
+  The lab's PCB design engine: KiCad schematic and board files generated from
+  Python, a scripted, staged router whose copper comes only from route files
+  and whose every stage a judge grades, and the tools around it (fab outputs,
+  silkscreen art, router comparison counts). A framework for routing a board
+  stage by stage, not a push-button autorouter.
+
+status:
+  phase: >-
+    v0 (2026-12-07): the KiCad file tools, the routing engine and the routing
+    driver moved out of wl-sync a49ee29 and cut loose from its breakout board
+    (paths, rule files and the judge's check list are the caller's), with their
+    tests ported onto a synthetic four-layer board. Local only: no board
+    imports it yet; wl-sync, wl-shook, wl-juicer and wl-touchtrain still carry
+    their own copies (docs/porting.md). The judge framework is planned, not
+    built (docs/judge-plan.md).
+  next: >-
+    Build the generic judge framework from wl-sync's judge_layout.py
+    (docs/judge-plan.md), then switch the first board over to importing
+    wl-pcbr instead of its copies.
+  describes: v0
+
+runs_on: []
+builds_on: [dws]
+
+third_party:
+  - name: python
+    constraint: ">=3.11"
+    why: >-
+      The driver reads its project file with tomllib (3.11). The modules that
+      run inside KiCad's bundled Python 3.9 (board_io, zone_fill, plane_necks,
+      count_drc, the file tools) are kept 3.9-safe; the floor is the engine's
+      Python, not KiCad's.
+  - name: numpy
+    constraint: ">=1.26"
+    why: >-
+      The routing engine (wl_pcbr/route: grid, search, negotiate) holds its
+      obstacles as numpy distance fields and builds its search graph with
+      numpy. The floor is wl-sync's, where the engine was written (its
+      routing plan, Task R1a); the engine uses only long-stable numpy API.
+      KiCad's bundled Python has no numpy and runs only the parts that need
+      none.
+  - name: kicad
+    constraint: ">=10"
+    why: >-
+      kicad-cli (DRC, Gerbers, drill, position files, netlist and BOM export)
+      and pcbnew in KiCad's bundled Python (board_io's extract, apply and zone
+      fill; plane_necks; count_drc). Written and tested against KiCad 10.0.5;
+      the board and schematic formats the generators write are KiCad 10's
+      (version 20241229 boards), which older KiCad cannot read.
+
+tools:
+  - name: kicad-sch
+    at: wl_pcbr/kicad_sch.py
+    topics: [kicad, pcb]
+    what: >-
+      Helpers that generate KiCad .kicad_sch files from Python: symbols placed
+      on a grid, connectivity by global label rather than wire; a project's
+      own symbol library is the caller's LOCAL_SYMDIR. Moved from wl-sync
+      a49ee29 (hardware/gen/kicad_sch.py).
+
+  - name: kicad-pcb
+    at: wl_pcbr/kicad_pcb.py
+    topics: [kicad, pcb]
+    what: >-
+      Helpers that generate KiCad .kicad_pcb files from Python: stock
+      footprints placed on the board, each pad on its net, seeded uuids so
+      the same calls give the same bytes; a project's own footprints are the
+      caller's LOCAL_FPROOT. Moved from wl-sync a49ee29
+      (hardware/gen/kicad_pcb.py).
+
+  - name: silk-art
+    at: wl_pcbr/silk_art.py
+    topics: [kicad, pcb, brand]
+    what: >-
+      Turns wl-style's outlined one-color lockups into KiCad silkscreen
+      polygons: a standard-library SVG reader limited to what those files
+      hold, curves flattened within a tolerance, glyph counters fractured
+      into one outline, mirrored for the back. Moved from wl-sync a49ee29
+      (hardware/gen/silk_art.py).
+
+  - name: export-fab
+    at: wl_pcbr/export_fab.py
+    topics: [fab, kicad]
+    what: >-
+      Fabrication and assembly outputs from a routed board and its
+      schematic, through kicad-cli: Gerbers, drill files and position file,
+      JLCPCB's BOM and CPL by LCSC number, and PCBWay's turnkey BOM by MPN
+      with a Substitutes column it refuses to leave blank; every path,
+      the parts map included, is the caller's. Moved from wl-sync a49ee29
+      (hardware/gen/export_fab.py). wl-shook's port carries fixes this does
+      not yet have (docs/porting.md).
+
+  - name: zone-fill
+    at: wl_pcbr/zone_fill.py
+    topics: [kicad, pcb]
+    what: >-
+      Fills a board's zones one by one in KiCad's own priority order, so a
+      refill gives the same bytes every time (one Fill over every zone does
+      not). KiCad's Python only. Moved from wl-sync a49ee29
+      (hardware/gen/zone_fill.py).
+
+  - name: route-engine
+    at: wl_pcbr/route
+    topics: [pcb]
+    what: >-
+      The routing engine: the board's obstacles as clearance fields read from
+      its own .kicad_dru and .kicad_pro (Rules, the rule files a parameter),
+      A* search on a grid, negotiated congestion, the route-file schema
+      (stage), board_io (KiCad's Python: extract, apply, fill) and
+      plane_necks (a plane's necks, measured by erosion). Moved from wl-sync
+      a49ee29 (hardware/gen/route/: grid.py, search.py, negotiate.py,
+      stage.py, rules.py, board_io.py, plane_necks.py).
+
+  - name: route-driver
+    at: wl_pcbr/driver.py
+    topics: [pcb]
+    what: >-
+      The routing driver: the routed board is a build. It places the board
+      with the project's generator, replays every route file onto it, fills
+      the zones and stamps the result, refusing a stale placement or rule
+      set, a hand-edited route file and hand edits on the board; `route N`
+      searches one stage from its stage module. Paths and the judge's check
+      list come from a small project file. Moved from wl-sync a49ee29
+      (hardware/gen/route_breakout.py).
+
+  - name: count-drc
+    at: wl_pcbr/count_drc.py
+    topics: [pcb, checks]
+    what: >-
+      Counts for comparing router outputs on one board: track pieces per
+      copper layer by layer id, vias, rule areas' layers, inner-layer signal
+      length split among caller-named regions, and KiCad's DRC staged with
+      the board's own rule files, clearance entries counted by rule and by
+      region. Moved from wl-sync a49ee29
+      (hardware/breakout/bakeoff/count_drc.py).
