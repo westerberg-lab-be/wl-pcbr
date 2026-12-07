@@ -23,7 +23,7 @@ For each board it prints one JSON object:
 - `rule_areas`: each rule area's copper layers.
 - `drc`: KiCad's DRC with the board's own rules, staged as wl-sync's judge stages a board:
   the board copied in as NAME.kicad_pcb beside copies of NAME.kicad_pro, NAME.kicad_dru and
-  the library tables (fp-lib-table, sym-lib-table, when the project directory has them),
+  the library tables (fp-lib-table, sym-lib-table; a missing one is warned of on stderr),
   with each `links` entry made as a symlink (wl-sync's breakout needs `../lib`), and run
   as `kicad-cli pcb drc --severity-all --refill-zones`. Its `classes` count every
   violation by type; its `clearance` entries are counted by the rule they name, and by the
@@ -160,6 +160,11 @@ def staged_drc(board: Path, project_dir: Path, name: str, regions=(), links=None
         for fn in ("fp-lib-table", "sym-lib-table"):
             if (Path(project_dir) / fn).exists():
                 shutil.copyfile(Path(project_dir) / fn, b / fn)
+            else:
+                # wl-sync's breakout always had both; a board without one is DRC'd without
+                # it, and a footprint or symbol it would have resolved may be reported
+                print(f"count_drc: no {fn} in {project_dir}; DRC runs without it",
+                      file=sys.stderr)
         pcb = b / f"{name}.kicad_pcb"
         shutil.copyfile(board, pcb)
         out = b / "drc.json"
