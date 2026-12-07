@@ -40,8 +40,8 @@ except the four wl-shook fixes, which change outputs on purpose for the inputs t
 of those inputs is the breakout's own: its parts map (wl-sync a49ee29, `jlc-parts.csv` rows 24
 and 27) has two Specs on MPN 0603WAF1002T5E, both in use, so `export()` on the breakout now
 stops with FabError. wl-sync must make the two Specs match before it switches
-(`docs/porting.md`, wl-sync). Kept on purpose for byte-identity: the uuid seed namespace `wl-sync:kicad_pcb:<seed>`,
-the generator name `wl-sync-gen`, the obstacle schema `wl-sync-route-obstacles` and the stamp
+(`docs/porting.md`, wl-sync). Kept on purpose for byte-identity: the uuid seed namespace
+`wl-sync:kicad_pcb:<seed>`, the generator name `wl-sync-gen`, the obstacle schema `wl-sync-route-obstacles` and the stamp
 schema `wl-sync-route-built`. `Rules.sha256` for the breakout's rule files (stem `breakout`)
 was checked equal to wl-sync's: 8068edc5bb0d.
 
@@ -60,7 +60,8 @@ Every change, by module:
    first silently); (b) `footprint_layers()` and `has_back_parts()` added, reading each
    footprint's own layer by depth (wl-sync had neither; nothing in v0 calls them yet);
    (c) `KINDS` gains JP "Jumper" and RV "Trimmer"; (d) a PENDING marker in MPN or Status
-   stops the run, and "NO MPN" is read as an empty MPN.
+   stops the run, and "NO MPN" is read as an empty MPN in PCBWay's BOM (JLCPCB's files
+   read the MPN as wl-sync did).
 4. **route.rules.** `Rules.load(directory, name)` (was `load(breakout_dir)`, which read
    `breakout.kicad_*`). `rules_digest()` takes the stem for its labels; for `breakout` the
    labels and the digest are wl-sync's. `Rules.panel_nets` (the breakout's N-13) became
@@ -85,7 +86,13 @@ Every change, by module:
    become `elsewhere` and `j45`. Tracks are clipped at a region's edges in x and y (wl-sync
    cut at one line of y). One edge case differs: a track lying exactly on y = 226 counted as
    outside J45 in wl-sync's `split_at` and counts as J45 here, which is what wl-sync's own
-   `place()` did for a point on that line.
+   `place()` did for a point on that line. The order of `inner_signal_mm`'s keys changes
+   with it: the regions in the order given, then `elsewhere` (wl-sync's was `outside_j45`,
+   then `j45`); a reader that compares the dictionaries is unaffected, one that compares
+   the JSON text is not. A project directory without `fp-lib-table` or `sym-lib-table` is
+   staged without it, with a warning on stderr (wl-sync's breakout always had both, and
+   copied them unconditionally, so a missing one stopped the run). `--no-drc` is new: it
+   counts lengths only, without kicad-cli.
 
 ## Tests
 
@@ -119,6 +126,9 @@ Results, 2026-12-07, on this machine:
   `test_route_negotiate.py` need numpy, which KiCad's Python lacks; `test_driver.py` and one
   test of `test_driver_unit.py` need `tomllib` (3.11), because the driver runs under the
   engine's Python, never KiCad's.
+- **Testing the history.** The fix commits e821ff0 to 087101a cannot be tested at their
+  own shas: their tests import `tests/helpers.py`, which arrives in 4405177. Each fix's red
+  (the test failing with the fix reverted) and green were confirmed on HEAD instead.
 - **CI** (`.github/workflows/ci.yml`, Python 3.11 and 3.13, no KiCad) has not run: the
   repository has no remote. Locally, without KiCad, the KiCad tests skip through
   `needs_kicad` as in wl-sync.
@@ -152,3 +162,40 @@ origin guard, the assembly drawing, PCBWay's own plot settings (`docs/porting.md
 
 **Router features** wl-shook has that the engine does not: listed, with what the core already
 supports, in `docs/porting.md`.
+
+## Review fixes, 2026-12-08
+
+An independent review of v0 found nothing critical. These fixes are new commits on top of
+c3d613d, and no history was rewritten:
+
+- b729757: the breakout's own parts map is a case of the two-Specs refusal. Rows 24 and 27
+  of wl-sync a49ee29's `jlc-parts.csv` both carry 0603WAF1002T5E, with Specs "10.0k ohm, ..."
+  and "10k ohm, ...". wl-sync must make the two Specs match before it switches. Both this
+  report and `docs/porting.md` say so.
+- ca60f10: `jlc_mpn()` is wl-sync's again. The NO MPN reading applies to PCBWay's BOM only,
+  as in wl-shook.
+- 075ccd3: `Project.__post_init__` resolves the root and makes the other paths
+  root-relative. The `due_keys` import puts the project root on `sys.path` for that import
+  only. The driver's docstring now states the differences from wl-sync: DUE is not checked
+  without `due_keys`, and `routed.nets` is retired only when `retired` lists it.
+- 18e44e2: KiCad-free tests of `check_fresh()` (stale placement, stale rules) and
+  `check_route_files()` (a hand-edited route file). Each refusal sits beside a control that
+  passes, so CI exercises them.
+- c7fc8f5: `count_drc` warns on stderr when a library table is missing. That change, the
+  new `--no-drc` and the order of `inner_signal_mm`'s keys are recorded under Behaviour
+  changes, item 8.
+- 3178b38: the tiny end-to-end export is skipped, not failed, where KiCad's stock
+  footprints are not at `kicad_pcb.FPROOT` (for example, kicad-cli on Linux).
+- 49481ab: a stale `Rules.panel_nets` reference in `route/rules.py` is fixed, and the
+  internal brief is removed from `docs/judge-plan.md`.
+- 06939b4: the export-fab `what` entry in `wl.yaml` says wl-shook's fixes are carried. What
+  remains is PCBWay-only. `lifecycle` stays `scaffolded`.
+- This section, plus the note under Tests that e821ff0..087101a cannot be tested at their
+  own shas.
+
+Re-run after the last code commit:
+
+- **System Python 3.13.9:** 127 passed, none skipped, in 177 s.
+- **KiCad's Python 3.9.13:** 38 passed, 5 skipped. The skips are the four by design listed
+  above, plus the new `due_keys` test, which needs `tomllib`.
+- **wl-check:** `wl.yaml: no findings`.
