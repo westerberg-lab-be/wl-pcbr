@@ -1,0 +1,39 @@
+[project]
+name = "wl-pcbr"
+version = "0.0.0"
+description = "The Westerberg lab's PCB design engine: KiCad file tools, a staged router, and the route-file protocol"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+# The floor for the package as pip installs it: the driver reads its project config with
+# tomllib (3.11). The modules that run inside KiCad's bundled Python (route/board_io.py,
+# route/plane_necks.py's main, zone_fill.py, count_drc.py's count, and everything they
+# import: route/rules.py, route/stage.py) are never pip-installed there; they reach it on
+# PYTHONPATH, and they are kept importable under KiCad 10.0.5's Python 3.9. The tests run
+# under both (README, "Two Pythons").
+requires-python = ">=3.11"
+# numpy is the only third-party runtime dependency: the router's grid and search
+# (wl_pcbr/route/grid.py, search.py, negotiate.py). Everything else is the standard
+# library, or pcbnew and kicad-cli, which come with KiCad and not from pip. The floor is
+# wl-sync's for the same engine (its pyproject's "hw" extra): only long-stable numpy API,
+# nothing new in 2.x; on Python 3.13 pip resolves 2.1 or later, the first with 3.13 wheels.
+dependencies = ["numpy>=1.26"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+wl-pcbr-route = "wl_pcbr.driver:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["wl_pcbr*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The repository root on sys.path, so `wl_pcbr` and `tests.helpers` import however pytest
+# was launched, including from KiCad's Python with no install (wl-sync's pyproject records
+# why: bare `pytest` and `python -m pytest` differ on this otherwise).
+pythonpath = ["."]
