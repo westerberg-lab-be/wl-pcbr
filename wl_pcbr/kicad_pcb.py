@@ -1,5 +1,11 @@
 """Reusable helpers for generating KiCad 10 .kicad_pcb files programmatically.
 
+Moved from wl-sync a49ee29 (hardware/gen/kicad_pcb.py). The history below is wl-sync's:
+paths it names are in that repository. One change here: the local footprint library is
+the caller's (LOCAL_FPROOT). The uuid seed namespace ("wl-sync:kicad_pcb:") and the
+generator name ("wl-sync-gen") are kept as they were, so a board generated here is
+byte-identical to one generated in wl-sync from the same calls.
+
 Companion to kicad_sch.py, same philosophy applied to layout: pull real footprint
 definitions out of KiCad's stock .pretty libraries, place instances on the board, and
 assign each pad's net directly from the schematic's own exported netlist -- so the
@@ -87,13 +93,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 FPROOT = Path("/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints")
-# This repo's own custom footprints (hardware/lib/wl-sync.pretty/) -- searched after the
-# stock KiCad directory, so a local library name can never accidentally shadow a stock
-# one. Added at Task 6 (the first task to introduce a non-stock footprint library),
-# mirroring kicad_sch.py's LOCAL_SYMDIR; unused by any generator until Task 14 places a
-# board footprint from wl-sync.pretty; kept parallel with the schematic-side fix now
-# rather than left as a second landmine for that task to rediscover.
-LOCAL_FPROOT = Path(__file__).resolve().parent.parent / "lib"
+# The board project's own custom footprints (wl-sync's are hardware/lib/wl-sync.pretty/)
+# -- searched after the stock KiCad directory, so a local library name can never
+# accidentally shadow a stock one, mirroring kicad_sch.py's LOCAL_SYMDIR. In wl-sync this
+# was fixed to that repository's hardware/lib/; here it is the caller's: set it before
+# placing (`kicad_pcb.LOCAL_FPROOT = root / "lib"`, the directory holding NAME.pretty/).
+# None, the default, searches the stock directory only.
+LOCAL_FPROOT: Path | None = None
 
 
 _UUID_SEED: uuid.UUID | None = None
@@ -307,18 +313,20 @@ _FOOTPRINT_CACHE: dict[str, str] = {}
 
 def extract_footprint(libname: str, modname: str) -> str:
     """Read one footprint's full body text out of `libname.pretty/modname.kicad_mod`
-    (stock KiCad footprint dir first, then this repo's own hardware/lib/ -- LOCAL_FPROOT)."""
+    (stock KiCad footprint dir first, then the caller's own library -- LOCAL_FPROOT)."""
     key = f"{libname}:{modname}"
     if key not in _FOOTPRINT_CACHE:
         path = None
         for root in (FPROOT, LOCAL_FPROOT):
+            if root is None:
+                continue
             candidate = root / f"{libname}.pretty" / f"{modname}.kicad_mod"
             if candidate.exists():
                 path = candidate
                 break
         assert path is not None, (
             f"{key}: not found under {FPROOT / (libname + '.pretty')} or "
-            f"{LOCAL_FPROOT / (libname + '.pretty')}"
+            f"{(LOCAL_FPROOT / (libname + '.pretty')) if LOCAL_FPROOT else '(no LOCAL_FPROOT)'}"
         )
         text = path.read_text()
         start = text.find(f'(footprint "{modname}"')

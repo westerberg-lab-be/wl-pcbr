@@ -16,7 +16,11 @@ the Gerber region it plots is the outline less its holes.
 
 `to_board()` maps the art onto the board: scaled, placed, and mirrored in x when it is for
 the back, so that it reads correctly from the back. Everything here is geometry; the
-generator (gen_breakout_pcb.py) decides where it goes and writes it with Board.silk_art().
+board's own generator decides where it goes and writes it with kicad_pcb.Board.silk_art().
+The artwork is the caller's: `parse()` takes the SVG's text, and nothing here knows where
+wl-style's files are (in wl-sync the breakout vendors its copy under hardware/breakout/art/).
+
+Moved from wl-sync a49ee29 (hardware/gen/silk_art.py); unchanged but for this docstring.
 """
 from __future__ import annotations
 

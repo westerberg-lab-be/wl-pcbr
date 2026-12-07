@@ -1,8 +1,11 @@
-"""Zone filling for the breakout's driver and judge (task R4, fix round 1).
+"""Zone filling for the routing driver and the judge (wl-sync task R4, fix round 1).
 
 pcbnew only, no numpy, so KiCad's Python imports it: route/board_io.py fills the board it
-builds with it, and judge_layout.py fills the boards it judges (its model, and the copy it
-gives DRC) with it, so that both see the same fill on every run.
+builds with it, and a judge fills the boards it judges (its model, and the copy it gives
+DRC) with it, so that both see the same fill on every run (in wl-sync, judge_layout.py).
+
+Moved from wl-sync a49ee29 (hardware/gen/zone_fill.py); unchanged but for this docstring.
+The zones named below are the breakout's, where the race was found.
 """
 from __future__ import annotations
 

@@ -1,5 +1,9 @@
 """Reusable helpers for generating KiCad 10 .kicad_sch files programmatically.
 
+Moved from wl-sync a49ee29 (hardware/gen/kicad_sch.py). The history below is wl-sync's:
+paths it names (.superpowers/, hardware/README.md, gen_*.py, check_*.py) are in that
+repository. One change here: the local symbol library is the caller's (LOCAL_SYMDIR).
+
 Scaled up from the throwaway feasibility probe at
 .superpowers/sdd/2026-08-13-breakout-pcb/f3-probe-reference.py, which established the core
 technique: place symbol instances on a grid, and attach a global label at each pin's
@@ -56,11 +60,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 SYMDIR = Path("/Applications/KiCad/KiCad.app/Contents/SharedSupport/symbols")
-# This repo's own custom symbols (hardware/lib/wl-sync.kicad_sym) -- searched after the
-# stock KiCad directory, so a local library name can never accidentally shadow a stock
-# one. Added at Task 6 (the first task to introduce a non-stock library); every stock-only
-# lookup Tasks 2/3 relied on is unaffected since none of those library names exist here.
-LOCAL_SYMDIR = Path(__file__).resolve().parent.parent / "lib"
+# The board project's own custom symbols (wl-sync's are hardware/lib/wl-sync.kicad_sym) --
+# searched after the stock KiCad directory, so a local library name can never accidentally
+# shadow a stock one. In wl-sync this was fixed to that repository's hardware/lib/; here it
+# is the caller's: set it before generating (`kicad_sch.LOCAL_SYMDIR = root / "lib"`).
+# None, the default, searches the stock directory only.
+LOCAL_SYMDIR: Path | None = None
 
 
 def uid() -> str:
@@ -92,6 +97,8 @@ _PROPERTY_NAME_RE = re.compile(r'\(property\s+"([^"]+)"')
 
 def _symlib_path(libname: str) -> Path:
     for root in (SYMDIR, LOCAL_SYMDIR):
+        if root is None:
+            continue
         candidate = root / f"{libname}.kicad_sym"
         if candidate.exists():
             return candidate
@@ -161,7 +168,7 @@ def _flatten_extends(libname: str, symname: str, child_block: str, parent_name: 
 
 def extract_symbol(libname: str, symname: str) -> str:
     """Pull one symbol's full definition out of a .kicad_sym library (stock KiCad first,
-    then this repo's own hardware/lib/ -- see LOCAL_SYMDIR).
+    then the caller's own library directory -- see LOCAL_SYMDIR).
 
     Renames only the PARENT entry to "libname:symname" (lib_symbols must be keyed by
     full lib id -- constraint 1). Nested child-unit symbols keep their bare names
