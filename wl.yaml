@@ -105,8 +105,13 @@ tools:
       JLCPCB's BOM and CPL by LCSC number, and PCBWay's turnkey BOM by MPN
       with a Substitutes column it refuses to leave blank; every path,
       the parts map included, is the caller's. Moved from wl-sync a49ee29
-      (hardware/gen/export_fab.py). wl-shook's port carries fixes this does
-      not yet have (docs/porting.md).
+      (hardware/gen/export_fab.py), with wl-shook's four fixes carried
+      (two Specs on one MPN line refused, each footprint's own layer read
+      by depth, JP and RV kinds, PENDING refused and NO MPN read as none
+      in PCBWay's BOM). What wl-shook has and this does not are
+      PCBWay-only features: the aux origin and its guard, the drill
+      origin, the assembly drawing and PCBWay's own plot settings
+      (docs/porting.md).
 
   - name: zone-fill
     at: wl_pcbr/zone_fill.py

@@ -107,7 +107,7 @@ before the fix:
 | `pcbway()` refuses two map rows on one MPN line whose Spec differs | 22a401d | export_fab: refuse one MPN line with two Specs |
 | `footprint_layers()` reads each footprint's own `(layer ...)` by depth; `has_back_parts()` built on it | 22a401d | export_fab: read each footprint's own layer by depth |
 | `KINDS` gains JP "Jumper" and RV "Trimmer" | 0f58962 | export_fab: JP is a Jumper and RV a Trimmer |
-| `read_map()` refuses PENDING in MPN or Status; "NO MPN" is read as an empty MPN | fe8cb53 | export_fab: refuse PENDING, read NO MPN as no MPN |
+| `read_map()` refuses PENDING in MPN or Status; "NO MPN" is read as an empty MPN in PCBWay's files (JLCPCB's are wl-sync's) | fe8cb53 | export_fab: refuse PENDING, read NO MPN as no MPN |
 
 wl-sync a49ee29 has no `has_back_parts()`: wl-shook added it with its assembly drawing. v0
 carries the fixed version so the drawing can use it; nothing in v0 calls it yet.
