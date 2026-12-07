@@ -17,7 +17,12 @@ from wl_pcbr import export_fab as ef
 
 from tests.helpers import gen_tiny
 
-KICAD_CLI = pytest.mark.skipif(shutil.which("kicad-cli") is None, reason="kicad-cli not installed")
+from wl_pcbr import kicad_pcb
+
+# the tiny board is generated from KiCad's stock footprints, at their macOS install path
+KICAD_CLI = pytest.mark.skipif(
+    shutil.which("kicad-cli") is None or not kicad_pcb.FPROOT.exists(),
+    reason="kicad-cli not installed, or KiCad's stock footprints not at kicad_pcb.FPROOT")
 
 
 def rows(path: Path) -> list[dict]:
