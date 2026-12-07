@@ -139,7 +139,7 @@ engine. Each feature below, and whether wl-pcbr's core already supports it:
 
 ## wl-juicer
 
-Source: `~/GitHub/wl-juicer`, branches `main` (4bb2aa0) and `wl-juicer-build` (fcaaeda;
+Source: wl-juicer's local checkout, branches `main` (4bb2aa0) and `wl-juicer-build` (fcaaeda;
 134ff0a is on it). Neither branch's `wl.yaml` declares any tool, so its copies have no
 `forked_from`.
 
