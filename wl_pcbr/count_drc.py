@@ -141,7 +141,7 @@ def tally(violations, regions=()) -> dict:
         rules[r] = rules.get(r, 0) + 1
         p = v["items"][0]["pos"]
         places[place(p["x"], p["y"], regions)] += 1
-    return {"classes": classes, "clearance_by_rule": rules, "clearance_by_region": places}
+    return {"classes": classes, "clearance_by_rule": rules, "clearance_by_place": places}
 
 
 def staged_drc(board: Path, project_dir: Path, name: str, regions=(), links=None) -> dict:

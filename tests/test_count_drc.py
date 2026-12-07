@@ -49,7 +49,7 @@ def test_tally_counts_clearance_by_rule_and_region():
     got = cd.tally(v, [J45, OPTO])
     assert got["classes"] == {"clearance": 2, "silk_overlap": 1}
     assert got["clearance_by_rule"] == {"C-2 panel nets, outer layers": 1, "netclass Default": 1}
-    assert got["clearance_by_region"] == {"j45": 1, "opto_field": 1, cd.ELSEWHERE: 0}
+    assert got["clearance_by_place"] == {"j45": 1, "opto_field": 1, cd.ELSEWHERE: 0}
 
 
 ADD = r"""
@@ -92,5 +92,5 @@ def test_counts_on_the_tiny_board(tmp_path):
     assert got["rule_areas"] == {"ko_test": ["F.Cu", "In1.Cu"]}
     drc = got["drc"]
     assert drc["clearance_by_rule"].get("C-2 panel nets, outer layers", 0) >= 1
-    assert drc["clearance_by_region"]["south"] >= 1
+    assert drc["clearance_by_place"]["south"] >= 1
     assert drc["classes"]["clearance"] == sum(drc["clearance_by_rule"].values())
