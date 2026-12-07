@@ -160,3 +160,26 @@ def test_pcbway_refuses_one_mpn_line_with_two_specs(tmp_path):
     got = ef.pcbway(parts, [ROW, dict(other, Spec=ROW["Spec"])], POS,
                     {"R1": "SMD", "R2": "SMD"}, tmp_path, "t")
     assert got["pcbway_lines"] == 1 and got["pcbway_parts"] == 2
+
+
+BACK = '''(kicad_pcb
+\t(footprint "L:A"
+\t\t(layer "F.Cu")
+\t\t(fp_line (start 0 0) (end 1 1) (layer "B.SilkS"))
+\t\t(pad "1" smd rect (at 0 0) (size 1 1) (layers "B.Cu" "B.Paste"))
+\t)
+\t(footprint "L:B" (property "Reference" "U2" (layer "F.SilkS")) (layer "B.Cu") (attr smd))
+)
+'''
+
+
+def test_footprint_layers_reads_each_footprints_own_token():
+    """Each footprint's own (layer ...), by depth, whatever the layout: a one-line footprint
+    whose layer follows a property, and a front footprint with back graphics and pads
+    (wl-shook 22a401d; its has_back_parts read the line after "(footprint")."""
+    assert ef.footprint_layers(BACK) == ["F.Cu", "B.Cu"]
+    assert ef.has_back_parts(BACK)
+    front = BACK.replace('(layer "B.Cu") (attr smd)', '(layer "F.Cu") (attr smd)')
+    assert ef.footprint_layers(front) == ["F.Cu", "F.Cu"] and not ef.has_back_parts(front)
+    with pytest.raises(ef.FabError, match="no layer"):
+        ef.footprint_layers('(kicad_pcb (footprint "L:C" (attr smd)))')

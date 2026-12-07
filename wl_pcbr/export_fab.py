@@ -336,6 +336,41 @@ def footprint_types(board_text: str) -> dict[str, str]:
     return out
 
 
+_TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|[()]')
+_LAYER = re.compile(r'\(layer\s+"([^"]+)"\s*\)')
+
+
+def footprint_layers(board_text: str) -> list[str]:
+    """Each footprint's own layer, in file order: the `(layer ...)` that is a direct child of
+    its (footprint ...) list, wherever the file's layout puts it (a pad's, a graphic's or a
+    property's layer is deeper and is not read). A footprint with none is refused. A fix
+    from wl-shook 22a401d, whose has_back_parts() had read the line after "(footprint"."""
+    out = []
+    for m in re.finditer(r'\(footprint\s+"', board_text):
+        depth, layer = 0, None
+        for tok in _TOKEN.finditer(board_text, m.start()):
+            if tok.group(0) == "(":
+                if depth == 1 and layer is None:
+                    lm = _LAYER.match(board_text, tok.start())
+                    layer = lm.group(1) if lm else None
+                depth += 1
+            elif tok.group(0) == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+        if layer is None:
+            raise FabError(f"a footprint with no layer of its own, at offset {m.start()}")
+        out.append(layer)
+    return out
+
+
+def has_back_parts(board_text: str) -> bool:
+    """True when any footprint sits on the back (footprint_layers()). wl-sync a49ee29 has no
+    such function; wl-shook's assembly drawing uses it to decide whether to draw the back,
+    the next step for this module (docs/porting.md)."""
+    return "B.Cu" in footprint_layers(board_text)
+
+
 def pcbway(parts: list[dict], pmap: list[dict], pos: list[dict], types: dict[str, str],
            out: Path, name: str) -> dict:
     """PCBWay's turnkey BOM and its centroid (see the module docstring)."""
