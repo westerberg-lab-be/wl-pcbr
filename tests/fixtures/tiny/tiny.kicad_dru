@@ -1,0 +1,45 @@
+(version 1)
+# A synthetic rule set for wl-pcbr's tests. Its rule names are its own (W-, C-, V-), and
+# every kind of condition the engine's reader understands appears at least once. Values
+# are chosen so the router's tests measure against non-default numbers: 0.6 mm outer
+# clearances, 1.0 and 0.6 mm widths, a 0.2 mm via-to-SMD-pad web.
+
+# ---- track widths --------------------------------------------------------------
+(rule "W-1 default track width"
+  (condition "A.Type == 'Track'")
+  (constraint track_width (min 0.2mm)))
+(rule "W-2 ANALOG track width"
+  (condition "A.Type == 'Track' && A.NetClass == 'ANALOG'")
+  (constraint track_width (min 0.25mm)))
+(rule "W-3 MID track width"
+  (condition "A.Type == 'Track' && A.NetClass == 'MID'")
+  (constraint track_width (min 0.6mm)))
+(rule "W-4 WIDE track width"
+  (condition "A.Type == 'Track' && A.NetClass == 'WIDE'")
+  (constraint track_width (min 1.0mm)))
+(rule "W-5 U9 escape track width"
+  (condition "A.Type == 'Track' && A.intersectsCourtyard('U9')")
+  (constraint track_width (min 0.15mm)))
+
+# ---- clearances ----------------------------------------------------------------
+(rule "C-1 high-voltage pair, outer layers"
+  (layer outer)
+  (condition "(A.NetName == 'HV_P_RAW' || A.NetName == 'HV_P_FILT') && (B.NetName == 'HV_N_RAW' || B.NetName == 'HV_N_FILT')")
+  (constraint clearance (min 0.6mm)))
+(rule "C-2 panel nets, outer layers"
+  (layer outer)
+  (condition "A.Net != B.Net && (A.NetName == 'PANEL_1' || A.NetName == 'PANEL_2' || A.NetName == 'PANEL_3' || A.NetName == 'STIM_OUT' || A.NetName == 'TRIG_OUT' || A.NetName == 'CMP_BUF' || A.NetName == 'EVT_BUF')")
+  (constraint clearance (min 0.6mm)))
+(rule "C-2 exemption, U7 own pads"
+  (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.memberOfFootprint('U7') && B.memberOfFootprint('U7')")
+  (constraint clearance (min 0.2mm)))
+(rule "C-2 exemption, U7 pad fan-out"
+  (layer outer)
+  (condition "A.Type == 'Pad' && A.memberOfFootprint('U7') && (B.Type == 'Track' || B.Type == 'Arc') && B.intersectsCourtyard('U7') && (B.NetName == '+5V' || B.NetName == 'TRIG_OUT' || B.NetName == 'CMP_BUF' || B.NetName == 'DGND' || B.NetName == 'STIM_OUT')")
+  (constraint clearance (min 0.2mm)))
+(rule "V-1 via clear of SMD pads"
+  (condition "A.Type == 'Via' && B.Type == 'Pad' && B.Pad_Type == 'SMD' && (B.existsOnLayer('F.Cu') || B.existsOnLayer('B.Cu')) && !(B.Pad_Number == '9' && (B.memberOfFootprint('U5') || B.memberOfFootprint('U6')))")
+  (constraint physical_clearance (min 0.2mm)))
+(rule "C-3 U9 own pad gap"
+  (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.memberOfFootprint('U9') && B.memberOfFootprint('U9')")
+  (constraint clearance (min 0.15mm)))
