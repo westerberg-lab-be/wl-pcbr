@@ -43,7 +43,7 @@ would switch, and `docs/v0-report.md` says what v0 holds.
 
 KiCad's `pcbnew` exists only in the Python bundled with KiCad (on macOS,
 `/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3`,
-Python 3.9, no numpy). The engine needs numpy and the driver needs Python 3.11 or later. So the
+Python 3.9, no numpy). The engine needs numpy and the driver needs Python 3.13 or later. So the
 work is split at one boundary:
 
 - The engine and the driver run in your Python.
@@ -138,7 +138,7 @@ python -m pytest -q
 ```
 
 Tests that need KiCad 10's Python and `kicad-cli` skip without them. That includes CI, which
-runs the rest on Python 3.11 and 3.13. To run the KiCad-side tests under KiCad's own Python,
+runs the rest on Python 3.13. To run the KiCad-side tests under KiCad's own Python,
 install pytest into a directory and put it on `PYTHONPATH`:
 
 ```

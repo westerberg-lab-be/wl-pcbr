@@ -32,9 +32,11 @@ builds_on: [dws]
 
 third_party:
   - name: python
-    constraint: ">=3.11"
+    constraint: ">=3.13"
     why: >-
-      The driver reads its project file with tomllib (3.11). The modules that
+      The lab's one Python, 3.13 (the lab owner's ruling of 2026-12-20,
+      wl-orchestrator learnings/python-version.md); the driver needs at least
+      3.11 for tomllib. The modules that
       run inside KiCad's bundled Python 3.9 (board_io, zone_fill, plane_necks,
       count_drc, the file tools) are kept 3.9-safe; the floor is the engine's
       Python, not KiCad's.
