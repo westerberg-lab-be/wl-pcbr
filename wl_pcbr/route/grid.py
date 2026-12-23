@@ -29,7 +29,7 @@ What is held, and from what (`masks`):
 - foreign copper (pads, tracks, vias of any other net, and of no net): the rules'
   clearance, per layer, for a track; the largest over the via's layers for a via;
 - a via, also: hole to hole (`hole_to_hole`) from every drill, its own net's included
-  (a drill is not a net: wl-xshook's lessons §8); copper to hole (`hole_clearance`) from
+  (a drill is not a net: wl-xtilt's lessons §8); copper to hole (`hole_clearance`) from
   every foreign or unplated drill; and the rules' via-to-pad physical clearance (a mask web)
   from every pad it applies to, its own net's included (`Rules.via_pad_web`, which knows the
   rule's exemptions and which pads are SMD);

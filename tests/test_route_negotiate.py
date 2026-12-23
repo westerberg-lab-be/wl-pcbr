@@ -230,7 +230,7 @@ def test_soft_via_and_drill_match_masks(rules):
 
 
 def test_own_net_soft_drill_keeps_hole_to_hole(rules):
-    """A drill is not a net (wl-xshook's lessons §8): a soft via of a net's other connection
+    """A drill is not a net (wl-xtilt's lessons §8): a soft via of a net's other connection
     still holds that net's next via hole_to_hole away, as a hard one does. It is a wall, not
     a cost, since a net never contests its own copper."""
     g = blank(rules)

@@ -235,7 +235,7 @@ def test_prune_dangling(rules):
 
 
 def test_order_and_measure(rules):
-    """wl-xshook's power-first, shortest-first order, and its route-then-measure check."""
+    """wl-xtilt's power-first, shortest-first order, and its route-then-measure check."""
     pads = [Pad.from_dict(pad("R1", "1", "SIG_A", 0.0, 0.0)), Pad.from_dict(pad("R2", "1", "SIG_A", 3.0, 0.0)),
             Pad.from_dict(pad("R3", "1", "SIG_B", 0.0, 5.0)), Pad.from_dict(pad("R4", "1", "SIG_B", 1.0, 5.0)),
             Pad.from_dict(pad("C1", "1", "PWR", 0.0, 9.0)), Pad.from_dict(pad("C2", "1", "PWR", 9.0, 9.0))]
