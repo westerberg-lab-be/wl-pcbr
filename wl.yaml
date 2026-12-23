@@ -18,7 +18,7 @@ status:
     driver moved out of wl-sync a49ee29 and cut loose from its breakout board
     (paths, rule files and the judge's check list are the caller's), with their
     tests ported onto a synthetic four-layer board. Local only: no board
-    imports it yet; wl-sync, wl-xshook, wl-juicer and wl-touchtrain still carry
+    imports it yet; wl-sync, wl-xshook, wl-juicer and wl-xarcade still carry
     their own copies (docs/porting.md). The judge framework is planned, not
     built (docs/judge-plan.md).
   next: >-
