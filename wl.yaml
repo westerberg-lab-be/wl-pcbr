@@ -18,7 +18,7 @@ status:
     driver moved out of wl-sync a49ee29 and cut loose from its breakout board
     (paths, rule files and the judge's check list are the caller's), with their
     tests ported onto a synthetic four-layer board. Local only: no board
-    imports it yet; wl-sync, wl-shook, wl-juicer and wl-touchtrain still carry
+    imports it yet; wl-sync, wl-xshook, wl-juicer and wl-touchtrain still carry
     their own copies (docs/porting.md). The judge framework is planned, not
     built (docs/judge-plan.md).
   next: >-
@@ -63,7 +63,7 @@ learnings:
     topics: [pcb, checks]
     what: >-
       What a layout judge must do, from lessons paid for on wl-juicer's witness
-      circuit and wl-shook's board and fab outputs: check the real property,
+      circuit and wl-xshook's board and fab outputs: check the real property,
       keep expected and judged sources independent, a negative control for
       every check, the missing axes, pre-route invariants, fab-output checks;
       and the constraints wl-juicer's layout will need expressed.
@@ -107,10 +107,10 @@ tools:
       JLCPCB's BOM and CPL by LCSC number, and PCBWay's turnkey BOM by MPN
       with a Substitutes column it refuses to leave blank; every path,
       the parts map included, is the caller's. Moved from wl-sync a49ee29
-      (hardware/gen/export_fab.py), with wl-shook's four fixes carried
+      (hardware/gen/export_fab.py), with wl-xshook's four fixes carried
       (two Specs on one MPN line refused, each footprint's own layer read
       by depth, JP and RV kinds, PENDING refused and NO MPN read as none
-      in PCBWay's BOM). What wl-shook has and this does not are
+      in PCBWay's BOM). What wl-xshook has and this does not are
       PCBWay-only features: the aux origin and its guard, the drill
       origin, the assembly drawing and PCBWay's own plot settings
       (docs/porting.md).

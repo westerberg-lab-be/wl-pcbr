@@ -436,7 +436,7 @@ def prune_dangling(result: "RouteResult", pads: list,
     return out, gone
 
 
-# ---- order and measure (borrowed from wl-shook's router, hardware/gen/shook_router.py) -----
+# ---- order and measure (borrowed from wl-xshook's router, hardware/gen/shook_router.py) -----
 def _span(points) -> float:
     xs = [p[0] for p in points]
     ys = [p[1] for p in points]
@@ -444,7 +444,7 @@ def _span(points) -> float:
 
 
 def net_order(pads_by_net: dict, power=frozenset()) -> list[str]:
-    """The order to route nets in, after wl-shook's net_order(): the nets in `power` first
+    """The order to route nets in, after wl-xshook's net_order(): the nets in `power` first
     (widest copper, hardest to fit; longest span first), then every other net shortest
     first, since a short net that fails is usually a real obstruction and a long one that
     fails is usually just late. Ties go by name, so the order is repeatable."""
@@ -458,7 +458,7 @@ def net_order(pads_by_net: dict, power=frozenset()) -> list[str]:
 
 def net_extent(result: "RouteResult", pads: list, net: str) -> tuple[float, float]:
     """(span of the net's pads, span of the pads and its copper together), as bounding-box
-    diagonals in mm: wl-shook's switching_net_extent(), for any net."""
+    diagonals in mm: wl-xshook's switching_net_extent(), for any net."""
     pts = [p.at for p in pads if p.net == net]
     if not pts:
         raise ValueError(f"no pad of {net}")
@@ -473,7 +473,7 @@ def net_extent(result: "RouteResult", pads: list, net: str) -> tuple[float, floa
 
 
 def assert_stayed_local(result: "RouteResult", pads: list, nets, slack_mm: float) -> dict:
-    """Route, then measure (wl-shook's assert_switching_nets_stayed_local()): every net in
+    """Route, then measure (wl-xshook's assert_switching_nets_stayed_local()): every net in
     `nets` has its copper within `slack_mm` of its pads' own span. DRC does not care where
     a net goes, so a stage that needs a net kept local says so here. Returns the extents;
     raises AssertionError naming every net that wandered."""

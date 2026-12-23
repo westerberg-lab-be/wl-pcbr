@@ -74,7 +74,7 @@ COARSE_WEIGHT = 1.5     # the coarse pass's heuristic weight: it only picks a co
 CORRIDOR_WEIGHT = 1.0   # the corridor search is plain A* (1.2 was tried: no faster)
 REVERSE_POPS = 300_000  # the bound on the search back from the goals (sealed-goal test)
 # `prefer`'s step multipliers per direction (DIRS order): the axis itself 1, 45 degrees off
-# it 1.4, square to it 3 (wl-shook lessons §5, the trial's HV_MULT). 'h' and 'v' are R1a's;
+# it 1.4, square to it 3 (wl-xshook lessons §5, the trial's HV_MULT). 'h' and 'v' are R1a's;
 # 'ne' (up-right and down-left, the board's y growing downward) and 'nw' were added in task
 # R1d, so a layer can carry the diagonal of an octilinear two-layer scheme.
 PREFER = {"h": (1.0, 1.4, 3.0, 1.4, 1.0, 1.4, 3.0, 1.4),
@@ -529,7 +529,7 @@ def route_connection(grid: Grid, net: str, sources: list, goals: list,
 
     width: the net's (Rules.width) unless given. layer_cost: {layer: multiplier} on step
     length. prefer: {layer: 'h' | 'v' | 'ne' | 'nw'}: steps square to the axis cost 3x, 45
-    degrees off it 1.4x (PREFER; wl-shook lessons §5, the trial's HV_MULT); any other axis
+    degrees off it 1.4x (PREFER; wl-xshook lessons §5, the trial's HV_MULT); any other axis
     raises ValueError (before R1d it meant 'v'). avoid: [Area]
     the path may not enter (on their layers); within: [Area] the path must stay inside (any
     layer). max_cost: give up on states dearer than this (mm), e.g. to hold a plane drop

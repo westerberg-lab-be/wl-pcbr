@@ -147,7 +147,7 @@ def test_export_writes_the_expected_files_the_same_twice(tiny_fab):
     assert "C3.200" in (a / "gerber" / "tiny-NPTH.drl").read_text()     # H1, unplated
 
 
-# ---- fixes carried from wl-shook (docs/porting.md) ----------------------------------------
+# ---- fixes carried from wl-xshook (docs/porting.md) ----------------------------------------
 PART = {"Value": "10k", "Footprint": "L:R_0603_1608Metric", "DNP": ""}
 POS = [{"Ref": r, "PosX": "1", "PosY": "2", "Side": "top", "Rot": "0"}
        for r in ("R1", "R2", "JP1", "RV1")]
@@ -157,7 +157,7 @@ ROW = {"Value": "10k", "Footprint": "R_0603*", "Placement": "jlc", "MPN": "X",
 
 def test_pcbway_refuses_one_mpn_line_with_two_specs(tmp_path):
     """Two map rows on one MPN line whose Spec differs: refused, not the first row's Spec
-    kept silently (wl-shook 22a401d). The control: the same Spec passes."""
+    kept silently (wl-xshook 22a401d). The control: the same Spec passes."""
     parts = [dict(PART, Reference="R1"), dict(PART, Reference="R2", Value="10.0k")]
     other = dict(ROW, Value="10.0k", Spec="10k, 0.1%")
     with pytest.raises(ef.FabError, match="two Specs"):
@@ -181,7 +181,7 @@ BACK = '''(kicad_pcb
 def test_footprint_layers_reads_each_footprints_own_token():
     """Each footprint's own (layer ...), by depth, whatever the layout: a one-line footprint
     whose layer follows a property, and a front footprint with back graphics and pads
-    (wl-shook 22a401d; its has_back_parts read the line after "(footprint")."""
+    (wl-xshook 22a401d; its has_back_parts read the line after "(footprint")."""
     assert ef.footprint_layers(BACK) == ["F.Cu", "B.Cu"]
     assert ef.has_back_parts(BACK)
     front = BACK.replace('(layer "B.Cu") (attr smd)', '(layer "F.Cu") (attr smd)')
@@ -191,7 +191,7 @@ def test_footprint_layers_reads_each_footprints_own_token():
 
 
 def test_jumpers_and_trimmers_have_their_kinds(tmp_path):
-    """JP is "Jumper" and RV "Trimmer" (wl-shook 0f58962); before, both read "Part, ..."."""
+    """JP is "Jumper" and RV "Trimmer" (wl-xshook 0f58962); before, both read "Part, ..."."""
     parts = [dict(PART, Reference="JP1", Value="Jumper", Footprint="L:JP_0603"),
              dict(PART, Reference="RV1", Value="10k", Footprint="L:RV_3296W")]
     pmap = [dict(ROW, Value="Jumper", Footprint="JP_*", MPN="J1", Spec="2-pin jumper"),
@@ -205,7 +205,7 @@ def test_jumpers_and_trimmers_have_their_kinds(tmp_path):
 def test_read_map_refuses_pending_and_no_mpn_is_an_empty_mpn(tmp_path):
     """A PENDING marker in MPN or Status stops the run; the map's "NO MPN" marker is read as
     an empty MPN, so the line keeps its NO MPN flag and no part is ordered by that name
-    (wl-shook fe8cb53). The control: a map with neither reads."""
+    (wl-xshook fe8cb53). The control: a map with neither reads."""
     header = MAP_HEADER + ["Status"]
     base = ["10k", "R_0603*", "jlc", "C25804", "basic", "M", "R10K", "ok", "", "", "", "Yes",
             "10k", ""]

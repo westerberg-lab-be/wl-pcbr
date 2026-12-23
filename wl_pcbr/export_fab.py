@@ -57,7 +57,7 @@ manufacturer field. A part with no MPN in the map keeps its line with the MPN ce
 and its Description beginning "NO MPN", so PCBWay's quote flags it rather than guessing.
 The map may say so in words: in PCBWay's files an MPN of "NO MPN" is read as none. A PENDING marker (in MPN,
 or a `Status` of pending) stops the run: a part still being chosen is never ordered by its
-marker (both fixes from wl-shook fe8cb53).
+marker (both fixes from wl-xshook fe8cb53).
 Type is the footprint's own: SMD or through hole (KiCad's footprint attribute; one with
 neither, by its pads). PCBWay's centroid lists "only surface mounting parts" (its assembly
 file requirements page, pcbway.com/assembly-file-requirements.html, read 2026-12-06).
@@ -68,7 +68,7 @@ substitutes when you quote?", read 2026-12-06): `Substitutes` is that column, Ye
 every row the BOM uses, and a Yes row's `Spec` is the specification a substitute must meet,
 which becomes the line's Description (a No row's Spec, when set, describes the part the
 same way). Two rows on one MPN line must give the same Spec, or the run stops (a fix from
-wl-shook 22a401d: wl-sync kept the first row's and dropped the other silently). `PCBWay` "off" leaves a fitted part off the turnkey order (in wl-sync, a chassis
+wl-xshook 22a401d: wl-sync kept the first row's and dropped the other silently). `PCBWay` "off" leaves a fitted part off the turnkey order (in wl-sync, a chassis
 stud chosen with the panel); JLCPCB's files do not read it.
 
 The KiCad tools stamp each file with the time it was written; this rewrites those stamps to
@@ -209,7 +209,7 @@ def read_map(path: Path) -> list[dict]:
             raise FabError(f"{path.name}: PCBWay {r['PCBWay']!r} for {r['Value']!r}")
         if r.get("Substitutes", "") not in ("", "Yes", "No"):
             raise FabError(f"{path.name}: Substitutes {r['Substitutes']!r} for {r['Value']!r}")
-        # a fix from wl-shook fe8cb53: an unresolved part is never ordered by its marker
+        # a fix from wl-xshook fe8cb53: an unresolved part is never ordered by its marker
         if "PENDING" in r.get("MPN", "").upper() or r.get("Status", "").lower() == "pending":
             raise FabError(f"{path.name}: {r['Value']!r} is PENDING; write {NO_MPN!r} or a part")
     return rows
@@ -244,7 +244,7 @@ def placement(part: dict, row: dict) -> str:
 
 def _mpn(row: dict) -> str:
     """The row's MPN for PCBWay's files, or "" for none: an empty cell or the map's NO MPN
-    marker (a fix from wl-shook fe8cb53: the marker was otherwise ordered as if it were a part
+    marker (a fix from wl-xshook fe8cb53: the marker was otherwise ordered as if it were a part
     number). JLCPCB's files order by LCSC number and do not read it."""
     mpn = row["MPN"]
     return "" if mpn in ("", NO_MPN) or (row["Value"] == "*" and not mpn) else mpn
@@ -252,7 +252,7 @@ def _mpn(row: dict) -> str:
 
 def jlc_mpn(row: dict) -> str:
     """The part JLCPCB places for a map row: its `JLC MPN` if set, else its MPN. The map's NO
-    MPN marker is read only by PCBWay's files (_mpn()), as in wl-shook, which writes no JLCPCB
+    MPN marker is read only by PCBWay's files (_mpn()), as in wl-xshook, which writes no JLCPCB
     files."""
     return row.get("JLC MPN") or row["MPN"]
 
@@ -332,7 +332,7 @@ def bom_cpl(parts: list[dict], pmap: list[dict], pos: list[dict], out: Path,
 KINDS = {"C": "Capacitor", "R": "Resistor", "L": "Inductor", "FB": "Ferrite bead",
          "D": "Diode", "F": "PTC resettable fuse", "U": "IC", "J": "Connector",
          "SW": "Switch", "Q": "Transistor",
-         "JP": "Jumper", "RV": "Trimmer"}    # a fix from wl-shook 0f58962
+         "JP": "Jumper", "RV": "Trimmer"}    # a fix from wl-xshook 0f58962
 
 
 def footprint_types(board_text: str) -> dict[str, str]:
@@ -362,7 +362,7 @@ def footprint_layers(board_text: str) -> list[str]:
     """Each footprint's own layer, in file order: the `(layer ...)` that is a direct child of
     its (footprint ...) list, wherever the file's layout puts it (a pad's, a graphic's or a
     property's layer is deeper and is not read). A footprint with none is refused. A fix
-    from wl-shook 22a401d, whose has_back_parts() had read the line after "(footprint"."""
+    from wl-xshook 22a401d, whose has_back_parts() had read the line after "(footprint"."""
     out = []
     for m in re.finditer(r'\(footprint\s+"', board_text):
         depth, layer = 0, None
@@ -384,7 +384,7 @@ def footprint_layers(board_text: str) -> list[str]:
 
 def has_back_parts(board_text: str) -> bool:
     """True when any footprint sits on the back (footprint_layers()). wl-sync a49ee29 has no
-    such function; wl-shook's assembly drawing uses it to decide whether to draw the back,
+    such function; wl-xshook's assembly drawing uses it to decide whether to draw the back,
     the next step for this module (docs/porting.md)."""
     return "B.Cu" in footprint_layers(board_text)
 
