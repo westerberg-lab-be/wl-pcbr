@@ -143,7 +143,7 @@ engine. Each feature below, and whether wl-pcbr's core already supports it:
 | A routing report (`write_routing_report()`) | No. The driver prints connectivity per build; there is no report file. |
 | A method bench that ranks variants on DRC, not on the router's own report (`router_bench.py`) | Partly. `count_drc` counts DRC (staged with the board's own rules) and copper for any number of candidate boards. Ranking and the bench loop are not provided. |
 
-## wl-juicer
+## wl-xreward (wl-juicer when this was written)
 
 Source: wl-juicer's local checkout, branches `main` (4bb2aa0) and `wl-juicer-build` (fcaaeda;
 134ff0a is on it). Neither branch's `wl.yaml` declares any tool, so its copies have no

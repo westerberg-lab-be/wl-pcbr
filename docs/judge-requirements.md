@@ -7,7 +7,7 @@ part of v0 meets it today. Most are not met yet, because the judge framework is 
 
 Sources, read 2026-12-07:
 
-- **[witness]** wl-juicer `docs/verifying-the-witness.md`, branch `wl-juicer-build` at
+- **[witness]** wl-xreward (then wl-juicer) `docs/verifying-the-witness.md`, branch `wl-juicer-build` at
   134ff0a (westerberg-lab-be/wl-juicer). Its table "The one thing that has gone wrong,
   seventeen times" and its section "What follows from that" (rules 1 to 6).
 - **[shook]** wl-shook `docs/lessons-for-future-projects.md`, local main 4a6fdfa, sections
@@ -164,7 +164,7 @@ Where a rule leaves a number open, the judge states its reading and marks it as 
   file into the build directory and the driver copies it back only when it differs; a
   project should keep its committed `.kicad_pro` the source.
 
-## 9. Constraints wl-juicer's layout will need expressed
+## 9. Constraints wl-xreward's layout will need expressed
 
 Recorded so the engine and the judge can express them. Not built. Rule IDs are wl-juicer's
 design spec's (`docs/superpowers/specs/2026-09-12-wl-juicer-design.md` at 134ff0a, "Rules

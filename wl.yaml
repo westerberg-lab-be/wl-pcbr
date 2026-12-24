@@ -18,7 +18,7 @@ status:
     driver moved out of wl-sync a49ee29 and cut loose from its breakout board
     (paths, rule files and the judge's check list are the caller's), with their
     tests ported onto a synthetic four-layer board. Local only: no board
-    imports it yet; wl-sync, wl-xtilt, wl-juicer and wl-xarcade still carry
+    imports it yet; wl-sync, wl-xtilt, wl-xreward and wl-xarcade still carry
     their own copies (docs/porting.md). The judge framework is planned, not
     built (docs/judge-plan.md).
   next: >-
@@ -62,11 +62,11 @@ learnings:
   - at: docs/judge-requirements.md
     topics: [pcb, checks]
     what: >-
-      What a layout judge must do, from lessons paid for on wl-juicer's witness
+      What a layout judge must do, from lessons paid for on wl-xreward's witness
       circuit and wl-xtilt's board and fab outputs: check the real property,
       keep expected and judged sources independent, a negative control for
       every check, the missing axes, pre-route invariants, fab-output checks;
-      and the constraints wl-juicer's layout will need expressed.
+      and the constraints wl-xreward's layout will need expressed.
 
 tools:
   - name: kicad-sch
