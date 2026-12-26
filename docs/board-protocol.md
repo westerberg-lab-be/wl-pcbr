@@ -42,6 +42,13 @@ lab has paid for the layer list once (wl-sync `docs/learnings.md`, "An exporter'
 stale when the board gains layers") and for a mirrored enclosure once (wl-xtilt
 `docs/lessons-for-future-projects.md`, "Tests that share a mistake all pass").
 
+**Gate 7, parts on the bottom.** KiCad 10.0.5's position file gives a bottom part's rotation as the
+board's own angle, not mirrored, and the board file already holds that part's pads turned over. A
+reader that mirrors them again puts them wrong (1.88 mm on a SOT-23). The check needs two controls: a
+bottom part turned wrongly must be caught, and a right one must pass. How the board house reads that
+angle shows only in its own preview. (Found by wl-xarcade, 2026-12-26; repeated here on six SOT-23
+parts, both sides, at 0, 30 and 90 degrees.)
+
 **Gate 6, mounting hardware.** On both faces, no copper lies under a screw head, washer or standoff,
 taken at its largest size and off-center by the hole's play, plus the board's clearance. The only
 exception is copper of the net the hardware is meant to join. Solder mask does not count as
