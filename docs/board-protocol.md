@@ -35,18 +35,20 @@ there is none, do the check by hand, write down how, and say so in the board's r
   written confirmation, dated, for this quantity, the exact order code and no substitution,
   counts instead of the distributor's **stock** figure. Life cycle is still checked.
 
-`export_fab.py` reads the copper layers from the board, compares their number with KiCad's own count, and
-refuses a stack it cannot name. **Older copies may plot a fixed list of four, so a six-layer board
-loses two without a warning: check yours.** It does not refill zones or run DRC. The lab has paid for the layer list once (wl-sync `docs/learnings.md`, "An
-exporter's layer list goes stale when the board gains layers") and for a mirrored enclosure once
-(wl-xtilt `docs/lessons-for-future-projects.md`, "Tests that share a mistake all pass").
+`export_fab.py` reads the copper layers from the board, compares their number with KiCad's own
+count, and refuses a stack it cannot name. **Older copies may plot a fixed list of four, so a
+six-layer board loses two without a warning: check yours.** It does not refill zones or run DRC. The
+lab has paid for the layer list once (wl-sync `docs/learnings.md`, "An exporter's layer list goes
+stale when the board gains layers") and for a mirrored enclosure once (wl-xtilt
+`docs/lessons-for-future-projects.md`, "Tests that share a mistake all pass").
 
 **Gate 6, mounting hardware.** On both faces, no copper lies under a screw head, washer or standoff,
 taken at its largest size and off-center by the hole's play, plus the board's clearance. The only
 exception is copper of the net the hardware is meant to join. Solder mask does not count as
 insulation. Best: put a keep-out of that size in the hole's footprint, so that DRC checks it.
-KiCad's rules see only the hole, unless the footprint carries such a keep-out. wl-xarcade's carrier, revision 1, passed DRC
-and a review with a +12 V track under a metal screw head (reported by wl-xarcade, 2026-12-26).
+KiCad's rules see only the hole, unless the footprint carries such a keep-out. wl-xarcade's carrier,
+revision 1, passed DRC and a review with a +12 V track under a metal screw head (reported by
+wl-xarcade, 2026-12-26).
 
 **At every gate**
 - A separate reviewer, person or agent, gets the files and not the designer's conclusions. An

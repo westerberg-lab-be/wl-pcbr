@@ -136,6 +136,18 @@ def test_a_layer_table_it_cannot_name_is_refused(names):
         ef.copper_layers("(kicad_pcb)")
 
 
+def test_a_pad_that_lists_every_inner_layer_is_not_copper_on_them():
+    """KiCad's own mounting-hole footprints list In1 to In30 on any board."""
+    every = " ".join(f'"In{i}.Cu"' for i in range(1, 31))
+    pad = f'\t(footprint "MountingHole"\n\t\t(pad "" np_thru_hole circle (layers "*.Cu" {every})))\n'
+    text = table(*FOUR)
+    text = text[:text.rindex(")")] + pad + ")\n"
+    assert ef.copper_layers(text) == FOUR
+    track = '\t(segment (start 0 0) (end 1 1) (width 0.2) (layer "In3.Cu") (net 0))\n'
+    with pytest.raises(ef.FabError, match="In3.Cu.*does not declare"):
+        ef.copper_layers(text[:text.rindex(")")] + track + ")\n")
+
+
 # ---- the module end to end, with KiCad ---------------------------------------------------
 def tiny_map(src: Path) -> Path:
     return write_map(src / "parts.csv", [

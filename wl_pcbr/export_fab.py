@@ -182,7 +182,9 @@ def copper_layers(board_text: str) -> list[str]:
     want = ["F.Cu"] + [f"In{i}.Cu" for i in range(1, len(have) - 1)] + ["B.Cu"]
     if len(have) < 2 or sorted(have) != sorted(want):
         raise FabError(f"the board's copper layers are {have}, not a stack this can name")
-    used = set(re.findall(r'"((?:F|B|In\d+)\.Cu)"', board_text)) - set(have)
+    # items on one layer only (tracks, arcs, fills): a library pad's (layers ...) list may name
+    # all thirty inner layers whatever the board has
+    used = set(re.findall(r'\(layer\s+"((?:F|B|In\d+)\.Cu)"\s*\)', board_text)) - set(have)
     if used:
         raise FabError(f"the board has copper on {sorted(used)}, which its layer table "
                        f"({have}) does not declare: KiCad would drop it")
