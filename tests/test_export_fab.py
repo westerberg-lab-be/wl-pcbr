@@ -137,11 +137,8 @@ def test_a_layer_table_it_cannot_name_is_refused(names):
 
 
 # ---- the module end to end, with KiCad ---------------------------------------------------
-@pytest.fixture(scope="module")
-def tiny_fab(tmp_path_factory):
-    src = tmp_path_factory.mktemp("tiny")
-    board = gen_tiny(src, "--sch")
-    pmap = write_map(src / "parts.csv", [
+def tiny_map(src: Path) -> Path:
+    return write_map(src / "parts.csv", [
         ["10k", "R_0603*", "jlc", "C25804", "basic", "UNI-ROYAL", "0603WAF1002T5E", "ok", "",
          "", "", "Yes", "10k 1% 0603"],
         ["1k", "R_0603*", "jlc", "C21190", "basic", "UNI-ROYAL", "0603WAF1001T5E", "ok", "",
@@ -149,6 +146,13 @@ def tiny_fab(tmp_path_factory):
         ["Conn_01x02", "PinHeader*", "hand-fit", "", "", "", "", "", "by hand", "", "",
          "No", ""],
     ])
+
+
+@pytest.fixture(scope="module")
+def tiny_fab(tmp_path_factory):
+    src = tmp_path_factory.mktemp("tiny")
+    board = gen_tiny(src, "--sch")
+    pmap = tiny_map(src)
     outs = []
     for k in range(2):
         out = tmp_path_factory.mktemp(f"fab{k}")
@@ -172,33 +176,60 @@ def test_export_writes_the_expected_files_the_same_twice(tiny_fab):
     assert "C3.200" in (a / "gerber" / "tiny-NPTH.drl").read_text()     # H1, unplated
 
 
-@KICAD_CLI
-def test_a_six_layer_board_loses_no_copper(tmp_path):
-    """The fixed list of four once sent a six-layer board out without In3 and In4. Each inner
-    layer here has one track of its own, and is looked for in its own Gerber in the zip."""
-    board = gen_tiny(tmp_path, "--sch")
+ROWS = '(8 "In3.Cu" signal)\n\t\t(10 "In4.Cu" signal)\n\t\t'
+
+
+def six_layers(tmp: Path, rows_: str = ROWS) -> tuple[Path, Path]:
+    """The tiny board with In3 and In4 added to its table as `rows_`, one track of its own on
+    each; and a parts map for it."""
+    board = gen_tiny(tmp, "--sch")
     text = board.read_text()
     assert ef.copper_layers(text) == FOUR
     row = '(6 "In2.Cu" '
     assert text.count(row) == 1
-    text = text.replace(row, '(8 "In3.Cu" signal)\n\t\t(10 "In4.Cu" signal)\n\t\t' + row)
+    text = text.replace(row, rows_ + row)
     tracks = "".join(
         f'\t(segment (start 5 {5 + i}) (end 7.{i} {5 + i}) (width 0.2) (layer "In{i}.Cu") (net 0)'
         f' (uuid "00000000-0000-4000-8000-00000000000{i}"))\n' for i in (3, 4))
-    end = text.rstrip().rindex(")")
-    board.write_text(text[:end] + tracks + ")\n")
-    out = tmp_path / "gerber"
-    out.mkdir()
-    copper = ef.copper_layers(board.read_text())
-    assert sorted(copper) == sorted(SIX)
-    ef.gerbers(board, out, copper)
-    ef.drills(board, out)
-    ef.zip_gerbers(out, tmp_path / "t.zip", "tiny", copper)
-    with zipfile.ZipFile(tmp_path / "t.zip") as z:
+    board.write_text(text[:text.rstrip().rindex(")")] + tracks + ")\n")
+    return board, tiny_map(tmp)
+
+
+@KICAD_CLI
+def test_export_loses_no_copper_of_a_six_layer_board(tmp_path):
+    """The fixed list of four once sent a six-layer board out without In3 and In4. Through
+    export() itself, each inner track is looked for in its own Gerber in the zip."""
+    board, pmap = six_layers(tmp_path)
+    s = ef.export(board, tmp_path / "tiny.kicad_sch", tmp_path / "fab", pmap)
+    assert sorted(s["copper"]) == sorted(SIX)
+    with zipfile.ZipFile(tmp_path / "fab" / "tiny-gerber-jlc.zip") as z:
         for i in (3, 4):
             assert f"X7{i}00000Y" in z.read(f"tiny-In{i}_Cu.g{i}").decode()
         assert "X7300000Y" not in z.read("tiny-In4_Cu.g4").decode()
-        assert '"LayerNumber": 6' in z.read("tiny-job.gbrjob").decode()
+
+
+@KICAD_CLI
+def test_export_refuses_copper_the_table_does_not_declare_and_leaves_no_old_zip(tmp_path):
+    board, pmap = six_layers(tmp_path, "")
+    old = tmp_path / "fab" / "tiny-gerber-jlc.zip"
+    old.parent.mkdir()
+    old.write_bytes(b"old")
+    with pytest.raises(ef.FabError, match="In3.Cu.*does not declare"):
+        ef.export(board, tmp_path / "tiny.kicad_sch", tmp_path / "fab", pmap)
+    assert not old.exists()
+
+
+@KICAD_CLI
+def test_export_refuses_when_kicad_counts_other_layers(tmp_path, monkeypatch):
+    """The planted fault is the old one: a list of four for a board of six."""
+    board, pmap = six_layers(tmp_path)
+    old = tmp_path / "fab" / "tiny-gerber-jlc.zip"
+    old.parent.mkdir()
+    old.write_bytes(b"old")
+    monkeypatch.setattr(ef, "copper_layers", lambda text: FOUR)
+    with pytest.raises(ef.FabError, match="KiCad counts 6"):
+        ef.export(board, tmp_path / "tiny.kicad_sch", tmp_path / "fab", pmap)
+    assert not old.exists()
 
 
 # ---- fixes carried from wl-xshook (docs/porting.md) ----------------------------------------

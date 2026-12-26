@@ -20,7 +20,7 @@ there is none, do the check by hand, write down how, and say so in the board's r
 | 3 | Schematic | ERC is clean, and the netlist matches an expected list written independently of the generator | none; per board |
 | 4 | Placement | Unique references; no overlapping courtyards or pads; no part over another part's hole; each package matches its footprint; repeated groups stand in pin order. Check B passes | none for the checks ([judge-requirements.md](judge-requirements.md) §5); B's engine is in `route/` |
 | 5 | Routing | Each stage comes from a route file and is graded, and every pad still open can still get out. Rules C and D | driver and engine, **four copper layers**; **no judge here**, each board needs its own ([judge-plan.md](judge-plan.md)) |
-| 6 | Finished copper | Zones are refilled **and saved**. KiCad's DRC on that file, with the board's own rules shown to be loaded (a planted fault is caught), finds nothing unconnected and no violation, except those on a written list with a reason each. On both faces, copper keeps clear of every screw head, washer and standoff, not only of its hole. Check E passes | `count_drc.py` counts and gives no verdict; `route/plane_necks.py` measures necks; none for E |
+| 6 | Finished copper | Zones are refilled **and saved**. KiCad's DRC on that file, with the board's own rules shown to be loaded (a planted fault is caught), finds nothing unconnected and no violation, except those on a written list with a reason each. No copper lies under mounting hardware (below). Check E passes | `count_drc.py` counts and gives no verdict; `route/plane_necks.py` measures necks; none for E |
 | 7 | Release | See below | `export_fab.py`: every copper layer the board declares. No read-back |
 
 **Gate 7 passes when**
@@ -31,16 +31,21 @@ there is none, do the check by hand, write down how, and say so in the board's r
   each boss meets a drilled hole, **and its mirror image does not** (if the hole pattern is
   symmetric, use a feature that is not, such as a connector opening);
 - a separate reviewer has signed;
-- check A has passed again on the day of the order. If the assembler buys the parts, its written
-  confirmation for each order code counts instead of a distributor's stock page.
+- check A has passed again on the day of the order. If the assembler buys the parts, its
+  written confirmation, dated, for this quantity, the exact order code and no substitution,
+  counts instead of the distributor's **stock** figure. Life cycle is still checked.
 
-`export_fab.py` reads the copper layers from the board and refuses a stack it cannot name. **Copies
-taken before 2026-12-26 plot a fixed list of four, so a six-layer board loses two without a
-warning.** It does not refill zones or run DRC. The lab has paid for the layer list once (wl-sync `docs/learnings.md`, "An
+`export_fab.py` reads the copper layers from the board, compares their number with KiCad's own count, and
+refuses a stack it cannot name. **Older copies may plot a fixed list of four, so a six-layer board
+loses two without a warning: check yours.** It does not refill zones or run DRC. The lab has paid for the layer list once (wl-sync `docs/learnings.md`, "An
 exporter's layer list goes stale when the board gains layers") and for a mirrored enclosure once
 (wl-xtilt `docs/lessons-for-future-projects.md`, "Tests that share a mistake all pass").
 
-KiCad's rules see only the hole of a mounting screw. wl-xarcade's carrier, revision 1, passed DRC
+**Gate 6, mounting hardware.** On both faces, no copper lies under a screw head, washer or standoff,
+taken at its largest size and off-center by the hole's play, plus the board's clearance. The only
+exception is copper of the net the hardware is meant to join. Solder mask does not count as
+insulation. Best: put a keep-out of that size in the hole's footprint, so that DRC checks it.
+KiCad's rules see only the hole, unless the footprint carries such a keep-out. wl-xarcade's carrier, revision 1, passed DRC
 and a review with a +12 V track under a metal screw head (reported by wl-xarcade, 2026-12-26).
 
 **At every gate**
@@ -48,8 +53,8 @@ and a review with a +12 V track under a metal screw head (reported by wl-xarcade
   open serious finding blocks the next gate.
 - Try a change on a copy first. The board changes only when the copy passes.
 - A new check ships with a control: a planted fault it must catch.
-- Every figure a review relies on is measured on the board that is released, not taken from an
-  earlier routing.
+- A figure measured from a layout names the board file it was measured on. At gate 7 all of them
+  are measured again on the released file.
 - Passing every check does not prove how a board behaves. Build one, test it, then build the rest.
 
 ## The new checks and rules
@@ -109,10 +114,11 @@ can run together at their worst case:
   current, not only the narrowest. Vias in a group do not share equally;
 - each hot part's temperature, from the air temperature inside the enclosure, against its limit;
 - that the copper survives a fault for as long as the fuse needs to open;
-- faults **below** the fuse's current, such as a soft short of a few ohms: the power it puts into
-  one spot, what ends it (a current limit, a sensor, software, a person), and how long the copper
-  and parts must bear it. If nothing ends it, say so: that is an open finding. (From wl-xreward's
-  fast pump circuit, where a simulated soft short never opens the fuse.)
+- faults **below** the fuse's current. Take the largest current the fuse, or a faster limit, may
+  carry without ever opening, and the power it can put into one spot at that rail's voltage. Say
+  what ends it (a limit, a sensor, software, a person) and after how long. It is an open finding
+  if the copper or a part passes its declared temperature limit before then. (From wl-xreward's
+  fast pump circuit, where a simulated short of 1 to 3 ohm may never open the fuse.)
 
 Use copper's resistance when hot (about 0.39 % more per °C), the minimum finished thickness of
 each layer and the minimum via plating. Check one result by hand with a different method. The

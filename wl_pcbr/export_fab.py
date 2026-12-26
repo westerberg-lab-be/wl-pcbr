@@ -34,8 +34,9 @@ inner layers too; Protel filename extensions; soldermask subtracted from silkscr
 Excellon in mm, decimal zeros, absolute origin, alternate drill mode for oval holes, PTH and
 NPTH in separate files, with a map. One departure, on purpose: the guide asks to "check zone
 fills before plotting". A routed board's fills are the routing driver's: a refill rewrites
-them, so this never refills and plots the fills as committed. The layer list is a
-four-layer board's.
+them, so this never refills and plots the fills as committed. The copper
+layers are the board's own, under KiCad's own names (F.Cu, In1.Cu ... B.Cu); a board that
+renames one is refused.
 
 THE PARTS MAP is a hand-kept CSV from each part (Value and Footprint, each an fnmatch
 pattern, first row that matches) to its LCSC part and who places it, `Placement`: `jlc`
@@ -81,6 +82,7 @@ import argparse
 import csv
 import fnmatch
 import io
+import json
 import re
 import shutil
 import subprocess
@@ -180,7 +182,19 @@ def copper_layers(board_text: str) -> list[str]:
     want = ["F.Cu"] + [f"In{i}.Cu" for i in range(1, len(have) - 1)] + ["B.Cu"]
     if len(have) < 2 or sorted(have) != sorted(want):
         raise FabError(f"the board's copper layers are {have}, not a stack this can name")
+    used = set(re.findall(r'"((?:F|B|In\d+)\.Cu)"', board_text)) - set(have)
+    if used:
+        raise FabError(f"the board has copper on {sorted(used)}, which its layer table "
+                       f"({have}) does not declare: KiCad would drop it")
     return have
+
+
+def check_job_layers(job: Path, copper: list[str]) -> None:
+    """KiCad's own count of the board's copper layers, from the job file it wrote, against the
+    layers plotted: a second reader of the board, so a table misread here does not pass."""
+    n = json.loads(job.read_text())["GeneralSpecs"]["LayerNumber"]
+    if n != len(copper):
+        raise FabError(f"KiCad counts {n} copper layers; this plotted {len(copper)}: {copper}")
 
 
 # ---- the steps -------------------------------------------------------------------------
@@ -189,8 +203,10 @@ def gerbers(board: Path, out: Path, copper: list[str]) -> None:
               ",".join(copper + TECH), "--subtract-soldermask", "--no-x2", "--no-netlist", str(board))
     for f in gerber_files(board.stem, copper):
         if not (out / f).exists():
-            raise FabError(f"kicad-cli wrote no {f}")
+            raise FabError(f"kicad-cli wrote no {f} (a copper layer with a name of its own, "
+                           f"such as GND, is not supported: its file is named after it)")
         fix_stamps(out / f)
+    check_job_layers(out / f"{board.stem}-job.gbrjob", copper)
 
 
 def drills(board: Path, out: Path) -> None:
@@ -487,8 +503,10 @@ def export(board: Path, sch: Path, out: Path, parts_map: Path) -> dict:
     """Every output (the module docstring) for `board`, named after its stem."""
     board, out = Path(board), Path(out)
     name = board.stem
-    copper = copper_layers(board.read_text())
     out.mkdir(parents=True, exist_ok=True)
+    for f in top_files(name):               # a failed run must leave no old zip to send
+        (out / f).unlink(missing_ok=True)
+    copper = copper_layers(board.read_text())
     gdir = out / "gerber"
     if gdir.exists():
         shutil.rmtree(gdir)
