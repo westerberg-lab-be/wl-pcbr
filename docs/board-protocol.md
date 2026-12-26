@@ -57,6 +57,9 @@ source or "none".
 returns nothing is also a fail. An exception names what will be bought instead and where; a
 substitute has its pinout, footprint and ratings checked against its own datasheet.
 
+"None" as the second source is allowed if the stock covers the need plus spares and the lab owner
+is told before the order. The report lists every such part.
+
 ### B. The wiring trial, while parts can still move
 Before a placement is approved, route the board roughly on a copy. The copper is thrown away; only
 the report counts.
@@ -99,7 +102,11 @@ can run together at their worst case:
 - the current density and temperature rise at **every** neck and via group that carries real
   current, not only the narrowest. Vias in a group do not share equally;
 - each hot part's temperature, from the air temperature inside the enclosure, against its limit;
-- that the copper survives a fault for as long as the fuse needs to open.
+- that the copper survives a fault for as long as the fuse needs to open;
+- faults **below** the fuse's current, such as a soft short of a few ohms: the power it puts into
+  one spot, what ends it (a current limit, a sensor, software, a person), and how long the copper
+  and parts must bear it. If nothing ends it, say so: that is an open finding. (From wl-xreward's
+  fast pump circuit, where a simulated soft short never opens the fuse.)
 
 Use copper's resistance when hot (about 0.39 % more per °C), the minimum finished thickness of
 each layer and the minimum via plating. Check one result by hand with a different method. The
