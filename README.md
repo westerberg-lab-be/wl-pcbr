@@ -16,8 +16,11 @@ anywhere but a route file, so nobody edits copper in pcbnew.
 
 v0 (2026-12-07) is the code moved out of wl-sync a49ee29, where it built the sync box's
 breakout board, cut loose from that board, plus four export_fab fixes carried from wl-xtilt.
-No board imports it yet. `docs/porting.md` says how each lab repository that carries copies
+wl-xarcade's carrier uses `wl_pcbr.route.negotiate`, pinned at b0f0358 (its `wl.yaml`); the other
+boards still carry copies. `docs/porting.md` says how each lab repository that carries copies
 would switch, and `docs/v0-report.md` says what v0 holds.
+
+**Designing a board?** Follow `docs/board-protocol.md`: the gates from idea to order.
 
 ## Modules
 
