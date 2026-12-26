@@ -30,7 +30,7 @@ changing its imports and these calls. `docs/v0-report.md` has the full list and 
 | `kicad_sch` | `kicad_sch.LOCAL_SYMDIR = <the repo's lib dir>` before use. It was `hardware/lib` beside the module; it is now `None`. |
 | `kicad_pcb` | `kicad_pcb.LOCAL_FPROOT = <the repo's lib dir>` before use (same as above). |
 | `silk_art`, `zone_fill` | None (docstrings only). |
-| `export_fab` | `export(board, sch, out, parts_map)`: all four required, no defaults. Files are named after the board's stem. `GERBER_FILES`, `DRILL_FILES`, `TOP_FILES` become `gerber_files(name)`, `drill_files(name)`, `top_files(name)`; `expected_files(name)`; `bom_cpl(..., name)`, `pcbway(..., name)`, `zip_gerbers(..., name)`. The CLI's four path flags are required. Plus the four wl-shook fixes below. |
+| `export_fab` | `export(board, sch, out, parts_map)`: all four required, no defaults. Files are named after the board's stem. `GERBER_FILES`, `DRILL_FILES`, `TOP_FILES` become `gerber_files(name, copper)`, `drill_files(name)`, `top_files(name)`; `expected_files(name, copper)`; `bom_cpl(..., name)`, `pcbway(..., name)`, `zip_gerbers(..., name, copper)`, with `copper` from `copper_layers(board_text)` (since 2026-12-26). The CLI's four path flags are required. Plus the four wl-shook fixes below. |
 | `route.rules` | `Rules.load(directory, name)` (was `Rules.load(breakout_dir)`); `rules_digest(dru, net_settings, board, stem)`; `Rules.panel_nets` becomes `Rules.nets_named_by("N-13 ")`. The digest for stem `breakout` is unchanged. |
 | `route.grid` | `Grid(..., rules=...)` is required (it defaulted to the breakout's rules). |
 | `route.board_io` | Run as `python -m wl_pcbr.route.board_io` (or through `wl_pcbr.kicad.run_module`). |

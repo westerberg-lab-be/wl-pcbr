@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import io
 import shutil
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,15 @@ from wl_pcbr import kicad_pcb
 KICAD_CLI = pytest.mark.skipif(
     shutil.which("kicad-cli") is None or not kicad_pcb.FPROOT.exists(),
     reason="kicad-cli not installed, or KiCad's stock footprints not at kicad_pcb.FPROOT")
+
+
+FOUR = ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"]
+SIX = ["F.Cu", "In1.Cu", "In2.Cu", "In3.Cu", "In4.Cu", "B.Cu"]
+
+
+def table(*names: str) -> str:
+    rows_ = "".join(f'\t\t({2 * i} "{n}" signal)\n' for i, n in enumerate(names))
+    return f'(kicad_pcb\n\t(layers\n{rows_}\t\t(37 "F.SilkS" user "F.Silkscreen")\n\t)\n)\n'
 
 
 def rows(path: Path) -> list[dict]:
@@ -105,10 +115,25 @@ def test_bom_merges_two_values_of_one_lcsc_part_and_keeps_unmatched_lines(tmp_pa
 
 
 def test_expected_files_are_named_after_the_board():
-    files = ef.expected_files("tiny")
-    assert len(files) == len(ef.gerber_files("x")) + len(ef.drill_files("x")) + 7
+    files = ef.expected_files("tiny", FOUR)
+    assert len(files) == len(ef.gerber_files("x", FOUR)) + len(ef.drill_files("x")) + 7
     assert all(f.split("/")[-1].startswith("tiny-") for f in files)
     assert "gerber/tiny-F_Cu.gtl" in files and "tiny-bom-pcbway.csv" in files
+
+
+@pytest.mark.parametrize("names", [["F.Cu", "B.Cu"], FOUR, SIX])
+def test_copper_layers_come_from_the_board(names):
+    assert ef.copper_layers(table(*names)) == names
+    files = ef.gerber_files("t", names)
+    assert len([f for f in files if "_Cu." in f]) == len(names)
+
+
+@pytest.mark.parametrize("names", [["F.Cu"], ["F.Cu", "In1.Cu", "In3.Cu", "B.Cu"], []])
+def test_a_layer_table_it_cannot_name_is_refused(names):
+    with pytest.raises(ef.FabError):
+        ef.copper_layers(table(*names))
+    with pytest.raises(ef.FabError):
+        ef.copper_layers("(kicad_pcb)")
 
 
 # ---- the module end to end, with KiCad ---------------------------------------------------
@@ -136,8 +161,8 @@ def test_export_writes_the_expected_files_the_same_twice(tiny_fab):
     (a, summary), (b, _) = tiny_fab
     for out in (a, b):
         have = sorted(str(p.relative_to(out)) for p in out.rglob("*") if p.is_file())
-        assert have == ef.expected_files("tiny")
-    differ = [f for f in ef.expected_files("tiny") if (a / f).read_bytes() != (b / f).read_bytes()]
+        assert have == ef.expected_files("tiny", FOUR)
+    differ = [f for f in ef.expected_files("tiny", FOUR) if (a / f).read_bytes() != (b / f).read_bytes()]
     assert not differ
     assert summary["placed"] == 4 and summary["by_placement"] == {"jlc": 4, "hand-fit": 1}
     pcbway = rows(a / "tiny-bom-pcbway.csv")
@@ -145,6 +170,35 @@ def test_export_writes_the_expected_files_the_same_twice(tiny_fab):
     assert sorted(r["Designator"] for r in rows(a / "tiny-cpl-pcbway.csv")) == [
         "R1", "R2", "R3", "R4"]
     assert "C3.200" in (a / "gerber" / "tiny-NPTH.drl").read_text()     # H1, unplated
+
+
+@KICAD_CLI
+def test_a_six_layer_board_loses_no_copper(tmp_path):
+    """The fixed list of four once sent a six-layer board out without In3 and In4. Each inner
+    layer here has one track of its own, and is looked for in its own Gerber in the zip."""
+    board = gen_tiny(tmp_path, "--sch")
+    text = board.read_text()
+    assert ef.copper_layers(text) == FOUR
+    row = '(6 "In2.Cu" '
+    assert text.count(row) == 1
+    text = text.replace(row, '(8 "In3.Cu" signal)\n\t\t(10 "In4.Cu" signal)\n\t\t' + row)
+    tracks = "".join(
+        f'\t(segment (start 5 {5 + i}) (end 7.{i} {5 + i}) (width 0.2) (layer "In{i}.Cu") (net 0)'
+        f' (uuid "00000000-0000-4000-8000-00000000000{i}"))\n' for i in (3, 4))
+    end = text.rstrip().rindex(")")
+    board.write_text(text[:end] + tracks + ")\n")
+    out = tmp_path / "gerber"
+    out.mkdir()
+    copper = ef.copper_layers(board.read_text())
+    assert sorted(copper) == sorted(SIX)
+    ef.gerbers(board, out, copper)
+    ef.drills(board, out)
+    ef.zip_gerbers(out, tmp_path / "t.zip", "tiny", copper)
+    with zipfile.ZipFile(tmp_path / "t.zip") as z:
+        for i in (3, 4):
+            assert f"X7{i}00000Y" in z.read(f"tiny-In{i}_Cu.g{i}").decode()
+        assert "X7300000Y" not in z.read("tiny-In4_Cu.g4").decode()
+        assert '"LayerNumber": 6' in z.read("tiny-job.gbrjob").decode()
 
 
 # ---- fixes carried from wl-xshook (docs/porting.md) ----------------------------------------

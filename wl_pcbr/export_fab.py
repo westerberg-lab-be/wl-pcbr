@@ -9,8 +9,8 @@ here every path is the caller's, and the files are named after the board's stem,
 (kicad-cli names the Gerbers after the board file, so NAME is BOARD's stem). Writes, from
 the routed board and its schematic, into DIR:
 
-    gerber/NAME-*.g*             13 Gerbers: F.Cu, In1.Cu, In2.Cu, B.Cu, both pastes, both
-                                 silkscreens, both masks, Edge.Cuts (outline and slots),
+    gerber/NAME-*.g*             Gerbers: every copper layer the board declares, both pastes,
+                                 both silkscreens, both masks, Edge.Cuts (outline and slots),
                                  Protel extensions; and the job file
     gerber/NAME-PTH.drl          Excellon, plated holes; NAME-NPTH.drl, unplated holes
     gerber/NAME-*-drl_map.gbr    the drill maps (Gerber X2)
@@ -90,11 +90,12 @@ import zipfile
 from collections import defaultdict
 from pathlib import Path
 
-LAYERS = ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu", "F.Paste", "B.Paste", "F.Silkscreen",
-          "B.Silkscreen", "F.Mask", "B.Mask", "Edge.Cuts"]
-# what kicad-cli names each layer's file, with Protel extensions
-GERBERS = {"F.Cu": "F_Cu.gtl", "In1.Cu": "In1_Cu.g1", "In2.Cu": "In2_Cu.g2",
-           "B.Cu": "B_Cu.gbl", "F.Paste": "F_Paste.gtp", "B.Paste": "B_Paste.gbp",
+# The layers every board has besides copper. The copper layers come from the board itself
+# (copper_layers()): a fixed list of four once sent a six-layer board out without In3 and In4
+# (wl-sync docs/learnings.md, "An exporter's layer list goes stale when the board gains layers").
+TECH = ["F.Paste", "B.Paste", "F.Silkscreen", "B.Silkscreen", "F.Mask", "B.Mask", "Edge.Cuts"]
+# what kicad-cli names each layer's file, with Protel extensions (inner copper: gerber_name())
+GERBERS = {"F.Cu": "F_Cu.gtl", "B.Cu": "B_Cu.gbl", "F.Paste": "F_Paste.gtp", "B.Paste": "B_Paste.gbp",
            "F.Silkscreen": "F_Silkscreen.gto", "B.Silkscreen": "B_Silkscreen.gbo",
            "F.Mask": "F_Mask.gts", "B.Mask": "B_Mask.gbs", "Edge.Cuts": "Edge_Cuts.gm1"}
 DRILLS = ["PTH.drl", "NPTH.drl", "PTH-drl_map.gbr", "NPTH-drl_map.gbr"]
@@ -103,8 +104,14 @@ NO_MPN = "NO MPN"                # the parts map's marker for a part no source c
 
 
 
-def gerber_files(name: str) -> list[str]:
-    return [f"{name}-{g}" for g in GERBERS.values()] + [f"{name}-job.gbrjob"]
+def gerber_name(layer: str) -> str:
+    """What kicad-cli calls `layer`'s Gerber, after the board's name."""
+    m = re.fullmatch(r"In(\d+)\.Cu", layer)
+    return f"In{m.group(1)}_Cu.g{m.group(1)}" if m else GERBERS[layer]
+
+
+def gerber_files(name: str, copper: list[str]) -> list[str]:
+    return [f"{name}-{gerber_name(x)}" for x in copper + TECH] + [f"{name}-job.gbrjob"]
 
 
 def drill_files(name: str) -> list[str]:
@@ -117,9 +124,10 @@ def top_files(name: str) -> list[str]:
             f"{name}-cpl-pcbway.csv"]
 
 
-def expected_files(name: str) -> list[str]:
-    """Every file this writes for a board named `name`, relative to the output directory."""
-    return sorted([f"gerber/{f}" for f in gerber_files(name) + drill_files(name)]
+def expected_files(name: str, copper: list[str]) -> list[str]:
+    """Every file this writes for a board named `name` with these copper layers
+    (copper_layers()), relative to the output directory."""
+    return sorted([f"gerber/{f}" for f in gerber_files(name, copper) + drill_files(name)]
                   + top_files(name))
 
 
@@ -152,11 +160,34 @@ def fix_stamps(path: Path) -> None:
     path.write_text(text)
 
 
+# ---- the board's copper ----------------------------------------------------------------
+_COPPER_ROW = re.compile(r'\(\s*\d+\s+"([^"]+\.Cu)"')
+
+
+def copper_layers(board_text: str) -> list[str]:
+    """The copper layers the board declares, in its layer table's order. A table this cannot
+    read, or one that is not F.Cu, In1.Cu to InN.Cu and B.Cu, is refused: a copper layer with
+    no Gerber would be made as bare laminate, or not at all."""
+    m = re.search(r"\(layers\s*\(\s*\d", board_text)
+    if not m:
+        raise FabError("the board has no layer table")
+    depth = 0
+    for tok in _TOKEN.finditer(board_text, m.start()):
+        depth += {"(": 1, ")": -1}.get(tok.group(0), 0)
+        if depth == 0:
+            break
+    have = _COPPER_ROW.findall(board_text[m.start():tok.end()])
+    want = ["F.Cu"] + [f"In{i}.Cu" for i in range(1, len(have) - 1)] + ["B.Cu"]
+    if len(have) < 2 or sorted(have) != sorted(want):
+        raise FabError(f"the board's copper layers are {have}, not a stack this can name")
+    return have
+
+
 # ---- the steps -------------------------------------------------------------------------
-def gerbers(board: Path, out: Path) -> None:
+def gerbers(board: Path, out: Path, copper: list[str]) -> None:
     kicad_cli("pcb", "export", "gerbers", "--output", str(out) + "/", "--layers",
-              ",".join(LAYERS), "--subtract-soldermask", "--no-x2", "--no-netlist", str(board))
-    for f in gerber_files(board.stem):
+              ",".join(copper + TECH), "--subtract-soldermask", "--no-x2", "--no-netlist", str(board))
+    for f in gerber_files(board.stem, copper):
         if not (out / f).exists():
             raise FabError(f"kicad-cli wrote no {f}")
         fix_stamps(out / f)
@@ -174,10 +205,10 @@ def drills(board: Path, out: Path) -> None:
         fix_stamps(out / f)
 
 
-def zip_gerbers(gdir: Path, dest: Path, name: str) -> None:
+def zip_gerbers(gdir: Path, dest: Path, name: str, copper: list[str]) -> None:
     """The Gerbers and drill files, in a zip with fixed member times and order."""
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(gerber_files(name) + drill_files(name)):
+        for f in sorted(gerber_files(name, copper) + drill_files(name)):
             info = zipfile.ZipInfo(f, date_time=(2000, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
@@ -456,21 +487,23 @@ def export(board: Path, sch: Path, out: Path, parts_map: Path) -> dict:
     """Every output (the module docstring) for `board`, named after its stem."""
     board, out = Path(board), Path(out)
     name = board.stem
+    copper = copper_layers(board.read_text())
     out.mkdir(parents=True, exist_ok=True)
     gdir = out / "gerber"
     if gdir.exists():
         shutil.rmtree(gdir)
     gdir.mkdir()
-    gerbers(board, gdir)
+    gerbers(board, gdir, copper)
     drills(board, gdir)
     extra = sorted(set(f.name for f in gdir.iterdir())
-                   - set(gerber_files(name) + drill_files(name)))
+                   - set(gerber_files(name, copper) + drill_files(name)))
     if extra:
         raise FabError(f"unexpected files from kicad-cli: {extra}")
-    zip_gerbers(gdir, out / f"{name}-gerber-jlc.zip", name)
+    zip_gerbers(gdir, out / f"{name}-gerber-jlc.zip", name, copper)
     pos = positions(board, out / f"{name}-pos.csv")
     parts, pmap = schematic_parts(sch), read_map(parts_map)
     summary = bom_cpl(parts, pmap, pos, out, name)
+    summary["copper"] = copper
     summary.update(pcbway(parts, pmap, pos, footprint_types(board.read_text()), out, name))
     return summary
 
@@ -487,7 +520,8 @@ def main(argv: list[str] | None = None) -> int:
     except FabError as e:
         print(f"FAILED: {e}")
         return 1
-    print(f"wrote {len(expected_files(a.board.stem))} files into {a.out}: {s['bom_lines']} BOM lines, "
+    print(f"wrote {len(expected_files(a.board.stem, s['copper']))} files into {a.out}, copper "
+          f"{', '.join(s['copper'])}: {s['bom_lines']} BOM lines, "
           f"{s['placed']} parts placed by JLCPCB; by placement {s['by_placement']}; PCBWay: "
           f"{s['pcbway_lines']} lines, {s['pcbway_parts']} parts ({s['pcbway_smd']} SMD), "
           f"no MPN: {','.join(s['pcbway_no_mpn']) or 'none'}; off the turnkey order: "

@@ -21,7 +21,7 @@ there is none, do the check by hand, write down how, and say so in the board's r
 | 4 | Placement | Unique references; no overlapping courtyards or pads; no part over another part's hole; each package matches its footprint; repeated groups stand in pin order. Check B passes | none for the checks ([judge-requirements.md](judge-requirements.md) §5); B's engine is in `route/` |
 | 5 | Routing | Each stage comes from a route file and is graded, and every pad still open can still get out. Rules C and D | driver and engine, **four copper layers**; **no judge here**, each board needs its own ([judge-plan.md](judge-plan.md)) |
 | 6 | Finished copper | Zones are refilled **and saved**. KiCad's DRC on that file, with the board's own rules shown to be loaded (a planted fault is caught), finds nothing unconnected and no violation, except those on a written list with a reason each. On both faces, copper keeps clear of every screw head, washer and standoff, not only of its hole. Check E passes | `count_drc.py` counts and gives no verdict; `route/plane_necks.py` measures necks; none for E |
-| 7 | Release | See below | `export_fab.py`, **four copper layers only** |
+| 7 | Release | See below | `export_fab.py`: every copper layer the board declares. No read-back |
 
 **Gate 7 passes when**
 - every check has passed on the exact saved board the files are made from;
@@ -34,9 +34,9 @@ there is none, do the check by hand, write down how, and say so in the board's r
 - check A has passed again on the day of the order. If the assembler buys the parts, its written
   confirmation for each order code counts instead of a distributor's stock page.
 
-`export_fab.py` plots a fixed list of four copper layers and does not compare it with the board.
-**A board with six layers would lose two of them without a warning.** It does not refill zones
-or run DRC either. The lab has paid for the layer list once (wl-sync `docs/learnings.md`, "An
+`export_fab.py` reads the copper layers from the board and refuses a stack it cannot name. **Copies
+taken before 2026-12-26 plot a fixed list of four, so a six-layer board loses two without a
+warning.** It does not refill zones or run DRC. The lab has paid for the layer list once (wl-sync `docs/learnings.md`, "An
 exporter's layer list goes stale when the board gains layers") and for a mirrored enclosure once
 (wl-xtilt `docs/lessons-for-future-projects.md`, "Tests that share a mistake all pass").
 
@@ -125,6 +125,5 @@ Do B only if parts can still move. If it is skipped, say so in the report; gate 
 need it.
 
 ## To be built here
-Each with controls: the exporter's layer list compared with the board (first, it can send a wrong
-board); E; A; B; and D's distance, movable or fixed, and suggested change. Until then, a board that
+Each with controls: E; A; B; and D's distance, movable or fixed, and suggested change. Until then, a board that
 writes one of these declares it under `tools:` in its `wl.yaml`, so the others can find it.
