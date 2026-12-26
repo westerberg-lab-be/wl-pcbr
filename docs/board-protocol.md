@@ -20,7 +20,7 @@ there is none, do the check by hand, write down how, and say so in the board's r
 | 3 | Schematic | ERC is clean, and the netlist matches an expected list written independently of the generator | none; per board |
 | 4 | Placement | Unique references; no overlapping courtyards or pads; no part over another part's hole; each package matches its footprint; repeated groups stand in pin order. Check B passes | none for the checks ([judge-requirements.md](judge-requirements.md) §5); B's engine is in `route/` |
 | 5 | Routing | Each stage comes from a route file and is graded, and every pad still open can still get out. Rules C and D | driver and engine, **four copper layers**; **no judge here**, each board needs its own ([judge-plan.md](judge-plan.md)) |
-| 6 | Finished copper | Zones are refilled **and saved**. KiCad's DRC on that file, with the board's own rules shown to be loaded (a planted fault is caught), finds nothing unconnected and no violation, except those on a written list with a reason each. Check E passes | `count_drc.py` counts and gives no verdict; `route/plane_necks.py` measures necks; none for E |
+| 6 | Finished copper | Zones are refilled **and saved**. KiCad's DRC on that file, with the board's own rules shown to be loaded (a planted fault is caught), finds nothing unconnected and no violation, except those on a written list with a reason each. On both faces, copper keeps clear of every screw head, washer and standoff, not only of its hole. Check E passes | `count_drc.py` counts and gives no verdict; `route/plane_necks.py` measures necks; none for E |
 | 7 | Release | See below | `export_fab.py`, **four copper layers only** |
 
 **Gate 7 passes when**
@@ -31,7 +31,8 @@ there is none, do the check by hand, write down how, and say so in the board's r
   each boss meets a drilled hole, **and its mirror image does not** (if the hole pattern is
   symmetric, use a feature that is not, such as a connector opening);
 - a separate reviewer has signed;
-- check A has passed again on the day of the order.
+- check A has passed again on the day of the order. If the assembler buys the parts, its written
+  confirmation for each order code counts instead of a distributor's stock page.
 
 `export_fab.py` plots a fixed list of four copper layers and does not compare it with the board.
 **A board with six layers would lose two of them without a warning.** It does not refill zones
@@ -39,11 +40,16 @@ or run DRC either. The lab has paid for the layer list once (wl-sync `docs/learn
 exporter's layer list goes stale when the board gains layers") and for a mirrored enclosure once
 (wl-xtilt `docs/lessons-for-future-projects.md`, "Tests that share a mistake all pass").
 
+KiCad's rules see only the hole of a mounting screw. wl-xarcade's carrier, revision 1, passed DRC
+and a review with a +12 V track under a metal screw head (reported by wl-xarcade, 2026-12-26).
+
 **At every gate**
 - A separate reviewer, person or agent, gets the files and not the designer's conclusions. An
   open serious finding blocks the next gate.
 - Try a change on a copy first. The board changes only when the copy passes.
 - A new check ships with a control: a planted fault it must catch.
+- Every figure a review relies on is measured on the board that is released, not taken from an
+  earlier routing.
 - Passing every check does not prove how a board behaves. Build one, test it, then build the rest.
 
 ## The new checks and rules
